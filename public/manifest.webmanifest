@@ -1,0 +1,1 @@
+{ "name": "Ariba's Atelier", "short_name": "Atelier", "start_url": "/", "display": "standalone", "background_color": "#eceff3", "theme_color": "#7a0c26", "icons": [{ "src": "/hanger_logo.png", "sizes": "548x555", "type": "image/png", "purpose": "any" }] }

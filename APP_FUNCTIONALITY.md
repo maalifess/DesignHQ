@@ -1,3 +1,5 @@
+> **Out of date.** This describes the first version of the app, before the December 2026 rebuild. See [README.md](README.md) for the current one.
+
 # DesignHQ — Complete App Functionality & Feature Guide
 
 Welcome to the complete functionality guide for **DesignHQ** (Beba App). This document detAnalysisls every feature, workflow, Analysis capability, data storage mechanism, and export utility built into the platform.

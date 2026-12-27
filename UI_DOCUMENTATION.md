@@ -1,3 +1,5 @@
+> **Out of date.** This describes the first version of the app, before the December 2026 rebuild. See [README.md](README.md) for the current one.
+
 # DesignHQ — UI Elements & Design System Documentation
 
 Welcome to the comprehensive UI documentation for **DesignHQ** (Beba App), a modern glassmorphic web application built for fashion designers. This document provides an in-depth breakdown of every UI component, layout element, styling token, and view architecture in the codebase.

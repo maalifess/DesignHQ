@@ -1,568 +1,138 @@
-import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useAtelierStore, type SavedPattern } from '@/store/useAtelierStore'
+import { Copy, Plus, Scissors, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { GARMENT_TYPES, PATTERN_STAGE } from '@/lib/constants'
+import { createRow, trashRow, useProjectMap, useRows, useTrash } from '@/lib/db'
+import { plural } from '@/lib/format'
+import { useNewParam, useTitle } from '@/lib/nav'
+import { toast } from '@/lib/toast'
+import type { Pattern, PatternStage } from '@/lib/types'
+import { duplicatePattern } from '@/pages/pattern/duplicate'
+import { GarmentDrawing } from '@/pages/pattern/GarmentDrawing'
+import { nextNumber } from '@/pages/pattern/grade'
+import { Button, cx, Dialog, EmptyState, ErrorState, Field, Input, Menu, PageHeader, ProjectSelect, SearchInput, Segmented, Select, Skeleton, StudioImage } from '@/ui'
+
+const STAGE_KEYS = Object.keys(PATTERN_STAGE) as PatternStage[]
+const SORTS = { newest: 'Newest first', changed: 'Last changed', number: 'Pattern number', title: 'Title A to Z' } as const
+type Sort = keyof typeof SORTS
+const FILTERS = ['q', 'category', 'stage', 'sort']
+const byText = (a: string | null, b: string | null) => (a ? 0 : 1) - (b ? 0 : 1) || (a ?? '').localeCompare(b ?? '', undefined, { numeric: true, sensitivity: 'base' })
+const ORDER: Record<Sort, (a: Pattern, b: Pattern) => number> = {
+  newest: (a, b) => b.created_at.localeCompare(a.created_at), changed: (a, b) => b.updated_at.localeCompare(a.updated_at),
+  number: (a, b) => byText(a.pattern_no, b.pattern_no), title: (a, b) => byText(a.title, b.title),
+}
 
 export default function Patterns() {
-  const { patterns, projects, addPattern, updatePattern, deletePattern } = useAtelierStore()
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string>('All')
-  const [showAddModal, setShowAddModal] = useState(false)
+  useTitle('Patterns')
+  const { rows, loading, error, retry } = useRows('patterns')
+  const projects = useProjectMap()
+  const navigate = useNavigate()
+  // Filters are copied to the address so they survive opening an envelope and coming back.
+  // They are not read from it while typing: it updates a beat late and would drop letters.
+  const [params, setParams] = useSearchParams()
+  const [filters, setFilters] = useState<Record<string, string>>(() => Object.fromEntries(FILTERS.map((k) => [k, params.get(k) ?? ''])))
+  const get = (k: string) => filters[k] ?? ''
+  const put = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }))
+  const written = useRef(filters)
+  useEffect(() => {
+    if (written.current === filters) return
+    written.current = filters
+    setParams((p) => { for (const k of FILTERS) if (filters[k]) p.set(k, filters[k]); else p.delete(k); return p }, { replace: true })
+  }, [filters]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [adding, setAdding] = useState<{ project: string | null } | null>(null)
+  const [copying, setCopying] = useState<string | null>(null)
+  useNewParam((project) => setAdding({ project }))
 
-  // Edit Pattern Form State
-  const [editingPattern, setEditingPattern] = useState<SavedPattern | null>(null)
-  const [editTitle, setEditTitle] = useState('')
-  const [editCategory, setEditCategory] = useState('')
-  const [editDesc, setEditDesc] = useState('')
-  const [editMeasurements, setEditMeasurements] = useState('')
-  const [editImage, setEditImage] = useState('')
-  const [viewingPattern, setViewingPattern] = useState<SavedPattern | null>(null)
+  const q = get('q'), category = get('category'), stage = STAGE_KEYS.find((s) => s === get('stage')) ?? 'all', sort = get('sort') in SORTS ? (get('sort') as Sort) : 'newest'
+  const categories = useMemo(() => [...new Set(rows.map((p) => p.category).filter((c): c is string => Boolean(c)))].sort(), [rows])
+  const found = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+    return rows.filter((p) => (!category || p.category === category) && words.every((w) => [p.title, p.pattern_no, p.category, p.fabric, p.description, p.project_id && projects.get(p.project_id)?.title].some((t) => t?.toLowerCase().includes(w))))
+  }, [rows, q, category, projects])
+  const shown = useMemo(() => found.filter((p) => stage === 'all' || p.stage === stage).sort(ORDER[sort]), [found, stage, sort])
+  const inTrash = useTrash()
+  const duplicate = async (p: Pattern) => { if (copying) return; setCopying(p.id); const copy = await duplicatePattern(p, rows, inTrash.items); setCopying(null); if (copy) navigate(`/patterns/${copy.id}`) }
 
-  // New Pattern Form State
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState('')
-  const [description, setDescription] = useState('')
-  const [measurements, setMeasurements] = useState('')
-  const [image, setImage] = useState('')
-  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  return (<>
+    <PageHeader title="Patterns" description="Every block and pattern you've drafted, with its pieces, sizes and PDF." actions={<Button variant="primary" icon={Plus} onClick={() => setAdding({ project: null })}>Add pattern</Button>} />
+    {error && !rows.length ? <ErrorState message={error} retry={retry} /> : loading ? <Drawer label="Opening the drawer">{Array.from({ length: 5 }, (_, i) => <li key={i}><Skeleton className="aspect-[5/7] w-full" /></li>)}</Drawer>
+      : !rows.length ? <EmptyState icon={Scissors} title="The drawer is empty" action={<Button variant="primary" icon={Plus} onClick={() => setAdding({ project: null })}>Add pattern</Button>}>Add your first block. You can keep its pieces, size chart and PDF together in one envelope.</EmptyState>
+        : <>
+          <div className="mb-5 grid gap-3 lg:flex lg:items-center">
+            <SearchInput value={q} onChange={(v) => put('q', v)} label="Search patterns" className="lg:w-64" />
+            <Segmented label="Stage" value={stage} onChange={(v) => put('stage', v === 'all' ? '' : v)} options={[{ value: 'all', label: 'All', count: found.length }, ...STAGE_KEYS.map((s) => ({ value: s, label: PATTERN_STAGE[s], count: found.filter((p) => p.stage === s).length }))]} />
+            <div className="grid grid-cols-2 gap-3 lg:ml-auto lg:flex">
+              <Select aria-label="Category" value={category} onChange={(e) => put('category', e.target.value)} className="lg:w-40"><option value="">All categories</option>{[...new Set([...categories, ...(category ? [category] : [])])].map((c) => <option key={c}>{c}</option>)}</Select>
+              <Select aria-label="Sort by" value={sort} onChange={(e) => put('sort', e.target.value === 'newest' ? '' : e.target.value)} className="lg:w-44">{Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            </div>
+          </div>
+          {shown.length ? <Drawer label={shown.length === rows.length ? plural(rows.length, 'pattern') : `${shown.length} of ${plural(rows.length, 'pattern')}`}>{shown.map((p) => <Envelope key={p.id} p={p} project={p.project_id ? projects.get(p.project_id)?.title : undefined} busy={copying === p.id} onDuplicate={() => void duplicate(p)} />)}</Drawer>
+            : <EmptyState icon={Scissors} title="Nothing filed under that" action={<Button onClick={() => setFilters({})}>Clear filters</Button>}>Try a different word, category or stage.</EmptyState>}
+        </>}
+    {adding && <NewPattern rows={rows} project={adding.project} onClose={() => setAdding(null)} />}
+  </>)
+}
 
-  const handleCreatePattern = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!title.trim()) return
-
-    const num = (patterns.length + 1).toString().padStart(2, '0')
-    const defaultImage = 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&q=80&w=800'
-
-    const newPattern: Omit<SavedPattern, 'id'> = {
-      projectId: selectedProjectId || undefined,
-      number: num,
-      patternNo: `PT-${Math.floor(Math.random() * 800 + 100)}`,
-      title: title.trim(),
-      category: category.trim() || 'General',
-      status: 'Ready',
-      statusType: 'approved',
-      fabric: '',
-      notions: '',
-      nextFitting: '',
-      modeliste: '',
-      pieces: 1,
-      description: description.trim() || 'Custom pattern specification.',
-      measurements: measurements.trim(),
-      image: image.trim() || defaultImage,
-    }
-
-    addPattern(newPattern)
-    setShowAddModal(false)
-    setTitle('')
-    setCategory('')
-    setDescription('')
-    setMeasurements('')
-    setImage('')
-  }
-
-  const handleStartEdit = (pat: SavedPattern) => {
-    setEditingPattern(pat)
-    setEditTitle(pat.title)
-    setEditCategory(pat.category || '')
-    setEditDesc(pat.description || '')
-    setEditMeasurements(pat.measurements || '')
-    setEditImage(pat.image || '')
-  }
-
-  const handleSaveEdit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingPattern) return
-    updatePattern(editingPattern.id, {
-      title: editTitle,
-      category: editCategory,
-      description: editDesc,
-      measurements: editMeasurements,
-      image: editImage,
-    })
-    setEditingPattern(null)
-  }
-
-  // Filter categories
-  const categories = ['All', ...Array.from(new Set(patterns.map((p) => p.category).filter(Boolean)))]
-
-  const filteredPatterns = patterns.filter((p) => {
-    const matchesSearch =
-      p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()))
-    const matchesCat = selectedCategory === 'All' || p.category === selectedCategory
-    return matchesSearch && matchesCat
-  })
-
+/** The tray the envelopes stand in, with a label plate on its front lip. */
+function Drawer({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col w-full max-w-7xl mx-auto space-y-space-xl pb-space-3xl">
-      {/* Header Banner */}
-      <div className="rounded-xl bg-surface-container-low/90 backdrop-blur-2xl shadow-xl border border-outline-variant/20 p-space-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
-        <div className="flex items-center gap-space-md">
-          <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary flex items-center justify-center shadow-lg">
-            <span className="material-symbols-outlined text-2xl">content_cut</span>
-          </div>
-          <div>
-            <h1 className="font-headline-md text-headline-md text-on-surface font-bold">
-              Patterns Library
-            </h1>
-            <p className="font-body-sm text-body-sm text-on-surface-variant">
-              Centralized repository for all pattern specs, measurements, and technical guidelines across your collections.
-            </p>
-          </div>
-        </div>
+    <section aria-label="Pattern drawer" className="overflow-hidden rounded-xl border border-line-strong/60 bg-sunk">
+      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 p-3.5 pt-6 shadow-[inset_0_12px_18px_-14px_rgb(var(--shade)/0.55)] sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-x-6 sm:gap-y-9 sm:p-6 sm:pt-8">{children}</ul>
+      <div className="flex justify-center border-t border-line-strong/60 bg-surface py-2.5"><p className="rounded-xs border-2 border-line-strong/70 bg-paper px-4 py-0.5 text-sm font-semibold tabular-nums">{label}</p></div>
+    </section>
+  )
+}
 
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-title-sm text-title-sm font-semibold shadow-lg hover:brightness-110 cursor-pointer flex items-center gap-2"
-          type="button"
-        >
-          <span className="material-symbols-outlined text-lg">add</span>
-          <span>Add Pattern</span>
-        </button>
+const NOTCH = 'radial-gradient(circle 17px at 50% 0, transparent 97%, #000)'
+function Envelope({ p, project, busy, onDuplicate }: { p: Pattern; project?: string; busy: boolean; onDuplicate: () => void }) {
+  const step = STAGE_KEYS.indexOf(p.stage)
+  return (
+    <li className={cx('group relative min-w-0', busy && 'animate-pulse')}>
+      {/* Tissue pieces folded inside, showing through the thumb notch. */}
+      <div aria-hidden className="absolute inset-x-2.5 -top-1.5 h-12 rounded-t-xs border border-tape-ink/25 bg-tape-soft transition-transform dark:border-tape/30 dark:bg-[#c9a75a] duration-200 group-hover:-translate-y-1.5" />
+      <Link to={`/patterns/${p.id}`} className="relative block h-full rounded-xs drop-shadow-[0_3px_5px_rgb(var(--shade)/0.22)]">
+        <article className="flex h-full flex-col overflow-hidden rounded-xs bg-surface" style={{ maskImage: NOTCH, WebkitMaskImage: NOTCH }}>
+          <div className="flex items-end border-b-4 border-wine px-3 pt-6 pb-1.5"><p className={cx('min-w-0 truncate leading-none font-extrabold tracking-tight tabular-nums', p.pattern_no ? 'text-3xl sm:text-4xl' : 'text-lg text-ink-2')}>{p.pattern_no || 'No number'}</p></div>
+          {p.image_path ? <StudioImage path={p.image_path} alt="" className="aspect-square w-full" /> : <div className="marking-paper relative aspect-square w-full bg-paper text-ink-2"><GarmentDrawing category={p.category} className="absolute inset-[11%] size-[78%]" /></div>}
+          <div className="flex flex-1 flex-col px-3 pt-2.5 pb-3">
+            <h2 className="line-clamp-2 font-display text-lg leading-snug font-bold break-words">{p.title}</h2>
+            <p className="truncate text-sm text-ink-2">{p.category || 'No category'}</p>
+            {project && <p className="truncate text-sm text-ink-2">For {project}</p>}
+            <div className="mt-auto pt-3"><p className="text-sm font-semibold">{PATTERN_STAGE[p.stage] ?? 'Draft'}</p><div aria-hidden className="mt-1 grid grid-cols-4 gap-1">{STAGE_KEYS.map((s, i) => <span key={s} className={cx('h-1.5 rounded-full', i <= step ? 'bg-wine' : 'bg-line')} />)}</div></div>
+          </div>
+        </article>
+      </Link>
+      <Menu label={`More for ${p.title}`} className="absolute! top-1 right-1" items={[{ label: 'Duplicate', icon: Copy, onSelect: onDuplicate, disabled: busy }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trashRow('patterns', p.id, p.title) }]} />
+    </li>
+  )
+}
+
+function NewPattern({ rows, project, onClose }: { rows: Pattern[]; project: string | null; onClose: () => void }) {
+  const navigate = useNavigate()
+  const trash = useTrash()
+  const [title, setTitle] = useState(''), [number, setNumber] = useState<string | null>(null), [category, setCategory] = useState(''), [collection, setCollection] = useState(project)
+  const [stage, setStage] = useState<PatternStage>('draft'), [missing, setMissing] = useState(false), [busy, setBusy] = useState(false)
+  // Numbers in the trash count as used: those patterns may come back.
+  const suggested = useMemo(() => nextNumber([...rows, ...trash.items.flatMap((t) => (t.table === 'patterns' ? [t.row] : []))].map((p) => p.pattern_no)), [rows, trash.items])
+  const no = (number ?? suggested).trim()
+  const clash = no && rows.find((p) => p.pattern_no?.trim().toLowerCase() === no.toLowerCase())
+  const submit = async () => {
+    if (!title.trim()) { setMissing(true); return }
+    if (busy) return
+    setBusy(true)
+    const row = await createRow('patterns', { title: title.trim(), pattern_no: no || null, category: category || null, project_id: collection, stage })
+    setBusy(false)
+    if (row) { toast.ok('Pattern added'); onClose(); navigate(`/patterns/${row.id}`) }
+  }
+  return (
+    <Dialog open onClose={onClose} title="Add pattern" onSubmit={() => void submit()} footer={<><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>Add pattern</Button></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Title" className="sm:col-span-2" error={missing && !title.trim() ? 'Give the pattern a title' : null}><Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Pleated trouser" maxLength={160} /></Field>
+        <Field label="Pattern number" hint={clash ? `${clash.title} already uses this number` : undefined}><Input value={number ?? suggested} onChange={(e) => setNumber(e.target.value)} maxLength={24} /></Field>
+        <Field label="Category"><Select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Choose one</option>{GARMENT_TYPES.map((g) => <option key={g}>{g}</option>)}</Select></Field>
+        <Field label="Collection"><ProjectSelect value={collection} onChange={setCollection} /></Field>
+        <Field label="Stage"><Select value={stage} onChange={(e) => setStage(e.target.value as PatternStage)}>{STAGE_KEYS.map((s) => <option key={s} value={s}>{PATTERN_STAGE[s]}</option>)}</Select></Field>
       </div>
-
-      {/* Controls Bar: Search & Category Filter */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-space-md">
-        <div className="relative w-full sm:w-80">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">
-            search
-          </span>
-          <input
-            type="text"
-            placeholder="Search patterns by title or category..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-space-md py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20 text-body-sm focus:outline-none"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors border ${
-                selectedCategory === cat
-                  ? 'bg-primary-container text-on-primary border-transparent'
-                  : 'bg-surface-container-high text-on-surface-variant border-outline-variant/20 hover:text-on-surface'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Grid of Patterns */}
-      {filteredPatterns.length === 0 ? (
-        <div className="rounded-xl bg-surface-container-low/90 backdrop-blur-2xl border border-outline-variant/20 p-space-2xl flex flex-col items-center justify-center text-center gap-space-md">
-          <span className="material-symbols-outlined text-5xl text-outline">content_cut</span>
-          <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-            No Patterns Found
-          </h3>
-          <p className="font-body-sm text-body-sm text-on-surface-variant max-w-md">
-            Add patterns with specs, textile assignments, and fitting guidelines to store them in your atelier library.
-          </p>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-title-sm text-title-sm font-semibold shadow-lg hover:brightness-110 cursor-pointer"
-            type="button"
-          >
-            + Add Pattern
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
-          {filteredPatterns.map((p) => {
-            const project = projects.find((proj) => proj.id === p.projectId)
-            return (
-              <div
-                key={p.id}
-                onClick={() => setViewingPattern(p)}
-                className="rounded-xl bg-surface-container-low/90 backdrop-blur-2xl shadow-xl border border-outline-variant/20 p-space-lg flex flex-col justify-between gap-space-md hover:bg-surface-container-low transition-all cursor-pointer"
-              >
-                <div className="flex gap-space-md">
-                  <img
-                    src={p.image}
-                    alt={p.title}
-                    className="w-24 h-32 rounded-lg object-cover flex-shrink-0 shadow-md border border-outline-variant/30"
-                  />
-                  <div className="flex flex-col min-w-0 flex-1 gap-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold leading-tight truncate">
-                        {p.title}
-                      </h3>
-                    </div>
-
-                    {p.category && (
-                      <span className="inline-block self-start px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm font-semibold">
-                        {p.category}
-                      </span>
-                    )}
-
-                    {project && (
-                      <Link
-                        to={`/projects/${project.id}`}
-                        className="text-xs text-primary font-medium hover:underline flex items-center gap-1 mt-1 truncate"
-                      >
-                        <span className="material-symbols-outlined text-xs">folder</span>
-                        <span>{project.title}</span>
-                      </Link>
-                    )}
-
-                    <p className="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 mt-1">
-                      {p.description}
-                    </p>
-                  </div>
-                </div>
-
-                {p.measurements && (
-                  <div className="p-space-xs rounded-lg bg-surface-container-high/60 border border-outline-variant/15 text-xs text-on-surface-variant flex flex-col gap-0.5">
-                    <span className="font-semibold text-on-surface text-[11px] uppercase tracking-wider">
-                      Measurements &amp; Specs:
-                    </span>
-                    <span className="whitespace-pre-line text-on-surface">{p.measurements}</span>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Add Pattern Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pb-24 sm:pb-4 bg-background/80 backdrop-blur-md">
-          <form
-            onSubmit={handleCreatePattern}
-            className="relative w-full max-w-[95vw] sm:max-w-xl max-h-[85vh] sm:max-h-[85vh] my-auto overflow-y-auto rounded-2xl bg-surface-container-low border border-outline-variant/30 p-4 sm:p-6 shadow-2xl block"
-          >
-            <div className="flex items-center justify-between border-b border-outline-variant/20 pb-space-xs mb-3 sm:mb-4">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                Add Pattern to Library
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="text-outline hover:text-on-surface"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md text-body-sm font-body-sm">
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Pattern Title</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Sculptural Origami Evening Gown"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-outline font-semibold">Category</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Outerwear, Eveningwear, Draping..."
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-outline font-semibold">Collection / Project (Optional)</label>
-                <select
-                  value={selectedProjectId}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                >
-                  <option value="">Unassigned (Global Library)</option>
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id}>
-                      {proj.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Pattern Image / Sketch</label>
-                <div className="flex flex-col sm:flex-row gap-2 items-center">
-                  <input
-                    type="url"
-                    placeholder="Paste image URL (e.g. https://...)"
-                    value={image}
-                    onChange={(e) => setImage(e.target.value)}
-                    className="flex-1 w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                  />
-                  <label className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-surface-container-highest text-on-surface hover:bg-outline-variant/30 cursor-pointer text-center text-xs font-semibold whitespace-nowrap border border-outline-variant/20 flex items-center justify-center gap-1">
-                    <span className="material-symbols-outlined text-base">upload_file</span>
-                    <span>Upload File</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (file) {
-                          const reader = new FileReader()
-                          reader.onloadend = () => {
-                            setImage(reader.result as string)
-                          }
-                          reader.readAsDataURL(file)
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                {image && (
-                  <div className="mt-2 relative w-24 h-28 rounded-lg overflow-hidden border border-outline-variant/30 shadow-md">
-                    <img src={image} alt="Preview" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setImage('')}
-                      className="absolute top-1 right-1 bg-background/80 text-on-surface rounded-full p-0.5 hover:bg-error/80 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-xs">close</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Measurements &amp; Fitting Specs</label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g. Bust: 88cm, Waist: 68cm, Hips: 94cm, Seam Allowance: 1.5cm..."
-                  value={measurements}
-                  onChange={(e) => setMeasurements(e.target.value)}
-                  className="w-full p-space-sm rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none text-body-sm"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Description &amp; Construction Notes</label>
-                <textarea
-                  rows={2}
-                  placeholder="Describe grainlines, bias drape, facing details..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-space-sm rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none text-body-sm"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-space-xs pt-space-xs border-t border-outline-variant/20">
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="px-space-md py-space-xs rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-title-sm text-title-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-title-sm text-title-sm font-semibold hover:brightness-110"
-              >
-                Add Pattern
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-      {/* Edit Pattern Modal */}
-      {editingPattern && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 pb-24 sm:pb-4 bg-background/80 backdrop-blur-md">
-          <form
-            onSubmit={handleSaveEdit}
-            className="relative w-full max-w-[95vw] sm:max-w-xl max-h-[85vh] sm:max-h-[85vh] my-auto overflow-y-auto rounded-2xl bg-surface-container-low border border-outline-variant/30 p-4 sm:p-6 shadow-2xl block"
-          >
-            <div className="flex items-center justify-between border-b border-outline-variant/20 pb-space-xs mb-3 sm:mb-4">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                Edit Pattern Specs
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingPattern(null)}
-                className="text-outline hover:text-on-surface"
-              >
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md text-body-sm font-body-sm">
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Pattern Title</label>
-                <input
-                  type="text"
-                  required
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  className="w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Pattern Image / Sketch</label>
-                <div className="flex flex-col sm:flex-row gap-2 items-center">
-                  <input
-                    type="url"
-                    placeholder="Paste image URL (e.g. https://...)"
-                    value={editImage}
-                    onChange={(e) => setEditImage(e.target.value)}
-                    className="flex-1 w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                  />
-                  <label className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-surface-container-highest text-on-surface hover:bg-outline-variant/30 cursor-pointer text-center text-xs font-semibold whitespace-nowrap border border-outline-variant/20 flex items-center justify-center gap-1">
-                    <span className="material-symbols-outlined text-base">upload_file</span>
-                    <span>Upload File</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (file) {
-                          const reader = new FileReader()
-                          reader.onloadend = () => {
-                            setEditImage(reader.result as string)
-                          }
-                          reader.readAsDataURL(file)
-                        }
-                      }}
-                    />
-                  </label>
-                </div>
-                {editImage && (
-                  <div className="mt-2 relative w-24 h-28 rounded-lg overflow-hidden border border-outline-variant/30 shadow-md">
-                    <img src={editImage} alt="Pattern Preview" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setEditImage('')}
-                      className="absolute top-1 right-1 bg-background/80 text-on-surface rounded-full p-0.5 hover:bg-error/80 cursor-pointer"
-                    >
-                      <span className="material-symbols-outlined text-xs">close</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Category</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Outerwear, Eveningwear, Draping..."
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                  className="w-full px-space-sm py-space-xs rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Measurements &amp; Fitting Specs</label>
-                <textarea
-                  rows={4}
-                  placeholder="e.g. Bust: 88cm, Waist: 68cm, Hips: 94cm, Seam Allowance: 1.5cm..."
-                  value={editMeasurements}
-                  onChange={(e) => setEditMeasurements(e.target.value)}
-                  className="w-full p-space-sm rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none text-body-sm"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1 sm:col-span-2">
-                <label className="text-outline font-semibold">Description &amp; Construction Notes</label>
-                <textarea
-                  rows={3}
-                  placeholder="Describe grainlines, bias drape, facing details..."
-                  value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full p-space-sm rounded-lg bg-surface-container-high text-on-surface border border-outline-variant/20 focus:outline-none text-body-sm"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-space-xs pt-space-xs border-t border-outline-variant/20">
-              <button
-                type="button"
-                onClick={() => setEditingPattern(null)}
-                className="px-space-md py-space-xs rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-title-sm text-title-sm cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-space-md py-space-xs rounded-lg bg-primary-container text-on-primary font-title-sm text-title-sm font-semibold hover:brightness-110 cursor-pointer"
-              >
-                Save Changes
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* View Pattern Modal */}
-      {viewingPattern && (
-        <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 pb-24 sm:pb-4 bg-background/80 backdrop-blur-md">
-          <div className="relative w-full max-w-[95vw] sm:max-w-xl max-h-[85vh] sm:max-h-[85vh] my-auto overflow-y-auto rounded-2xl bg-surface-container-low border border-outline-variant/30 p-4 sm:p-6 shadow-2xl block">
-            <div className="flex items-center justify-between border-b border-outline-variant/20 pb-space-xs mb-3 sm:mb-4">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                Pattern Details
-              </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleStartEdit(viewingPattern)
-                    setViewingPattern(null)
-                  }}
-                  className="text-outline hover:text-primary transition-colors p-1 cursor-pointer bg-surface-container-highest rounded"
-                  title="Edit Pattern"
-                >
-                  <span className="material-symbols-outlined text-base">edit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (confirm('Delete this pattern?')) {
-                      deletePattern(viewingPattern.id)
-                      setViewingPattern(null)
-                    }
-                  }}
-                  className="text-outline hover:text-error transition-colors p-1 cursor-pointer bg-surface-container-highest rounded"
-                  title="Delete Pattern"
-                >
-                  <span className="material-symbols-outlined text-base">delete</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewingPattern(null)}
-                  className="text-outline hover:text-on-surface ml-2"
-                >
-                  <span className="material-symbols-outlined text-lg">close</span>
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-col gap-4">
-              <img src={viewingPattern.image} alt={viewingPattern.title} className="w-full max-h-80 object-contain rounded-lg shadow border border-outline-variant/30 bg-surface-container-high" />
-              <div>
-                <h4 className="font-title-lg text-on-surface font-bold">{viewingPattern.title}</h4>
-                <p className="text-sm text-on-surface-variant font-medium mt-1">{viewingPattern.category}</p>
-                <p className="text-sm text-on-surface-variant mt-2 whitespace-pre-line">{viewingPattern.description}</p>
-              </div>
-              {viewingPattern.measurements && (
-                <div className="p-3 bg-surface-container-high rounded-lg border border-outline-variant/20">
-                  <h5 className="text-xs font-bold uppercase tracking-wider text-outline mb-1">Measurements & Specs</h5>
-                  <p className="text-sm text-on-surface whitespace-pre-line">{viewingPattern.measurements}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </Dialog>
   )
 }
