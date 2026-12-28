@@ -80,21 +80,21 @@ function Questions({ again, userId, first, named }: { again: boolean; userId: st
   const next = () => { if (busy) return; if (step === 'done') leave(); else if (last) void finish(); else go(at + 1) }
   const [title, note] = text[step], who = a.name.trim() || fullName?.split(' ')[0] || ''
   return (
-    <main className="grid min-h-dvh grid-rows-[max(12rem,31dvh)_1fr] lg:h-dvh lg:grid-cols-[1fr_1.15fr] lg:grid-rows-1">
+    <main className="grid min-h-dvh grid-rows-[max(12rem,31dvh)_1fr] lg:h-dvh lg:grid-cols-[1fr_1.15fr] lg:grid-rows-1 short:grid-cols-[1fr_2fr] short:grid-rows-1">
       <Stage a={a} sewn={{ label: reached('name'), patch: reached('level'), cloth: reached('threads'), tape: reached('measure'), buttons: reached('focus'), tag: reached('collection'), done: step === 'done' }} />
       <form className="flex min-h-0 min-w-0 flex-col" onSubmit={(e) => { e.preventDefault(); next() }}>
-        <div className="flex items-center gap-4 px-5 pt-5 sm:px-10 lg:px-14 lg:pt-9">
+        <div className="flex items-center gap-4 px-5 pt-5 sm:px-10 lg:px-14 lg:pt-9 short:px-6 short:pt-3">
           <Progress at={Math.min(at, steps.length - 2)} of={steps.length - 2} />
           {step === 'hello' ? <Button size="sm" variant="ghost" className="-mr-2" onClick={() => void signOut()}>Sign out</Button> : again && step !== 'done' && <Button size="sm" variant="ghost" className="-mr-2" onClick={leave}>Close</Button>}
         </div>
-        <div ref={panel} className="flex min-h-0 flex-1 flex-col px-5 py-7 sm:px-10 lg:overflow-y-auto lg:px-14">
+        <div ref={panel} className="flex min-h-0 flex-1 flex-col px-5 py-7 sm:px-10 lg:overflow-y-auto lg:px-14 short:px-6 short:py-4">
           <div key={step} className="step-in my-auto w-full max-w-2xl" style={{ ['--from' as string]: `${way * 40}px` }}>
-            <h1 tabIndex={-1} className="font-display text-3xl leading-tight font-bold outline-none sm:text-5xl sm:leading-[1.1]">{step === 'done' && who ? `${title}, ${who}` : step === 'hello' && who && !again ? `Hello ${who}, come on in` : title}</h1>
-            <p className="mt-3 max-w-xl text-base text-ink-2 sm:text-lg">{again && step === 'hello' ? 'Go through the questions again and change whatever no longer fits. What you said last time is already filled in.' : note}</p>
-            <div className="mt-7"><Question step={step} a={a} set={set} again={again} /></div>
+            <h1 tabIndex={-1} className="font-display text-3xl leading-tight font-bold outline-none sm:text-5xl sm:leading-[1.1] short:text-3xl">{step === 'done' && who ? `${title}, ${who}` : step === 'hello' && who && !again ? `Hello ${who}, come on in` : title}</h1>
+            <p className="mt-3 max-w-xl text-base text-ink-2 sm:text-lg short:mt-2 short:text-base">{again && step === 'hello' ? 'Go through the questions again and change whatever no longer fits. What you said last time is already filled in.' : note}</p>
+            <div className="mt-7 short:mt-4"><Question step={step} a={a} set={set} again={again} /></div>
           </div>
         </div>
-        <div className="glass sticky bottom-0 flex items-center gap-2 border-t border-line/70 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-10 lg:px-14">
+        <div className="glass sticky bottom-0 flex items-center gap-2 border-t border-line/70 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-10 lg:px-14 short:px-6 short:py-2">
           {step === 'hello' ? <Button variant="ghost" busy={busy} onClick={() => void skipAll()}>{again ? 'Not now' : 'Skip the questions'}</Button> : step !== 'done' && <Button variant="ghost" icon={ArrowLeft} disabled={busy} onClick={() => go(at - 1)}>Back</Button>}
           <Button type="submit" variant="primary" busy={busy && step !== 'hello'} className="ml-auto min-w-36">{step === 'hello' ? 'Let’s begin' : step === 'done' ? 'Open the studio' : !answered[step] ? (last ? 'Leave it for later' : 'Skip this one') : last ? 'Finish' : 'Next'}</Button>
         </div>

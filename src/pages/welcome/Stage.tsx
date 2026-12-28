@@ -133,7 +133,7 @@ const Snippets = () => <div className="pointer-events-none absolute inset-0 over
 
 export function Stage({ a, sewn }: { a: Answers; sewn: Sewn }) {
   return (
-    <Wall className="sway-host z-10 max-lg:sticky max-lg:top-0 max-lg:[@media(max-height:560px)]:relative" rail="top-[17%]">
+    <Wall className="sway-host z-10 max-lg:sticky max-lg:top-0 max-lg:[@media(max-height:560px)]:relative short:sticky! short:h-dvh" rail="top-[17%]">
       <Window time={a.time ?? null} />
       <div className="absolute inset-x-0 top-[13.4%] flex h-[82%] justify-center lg:top-[14.4%] lg:h-[78%]"><div className="hang-in h-full"><Garment a={a} sewn={sewn} /></div></div>
       {a.makes.includes('accessories') && <Bag hex={a.palette[1]?.hex ?? a.palette[0]?.hex ?? CALICO} />}

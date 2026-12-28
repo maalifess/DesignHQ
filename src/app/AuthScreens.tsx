@@ -10,11 +10,11 @@ import { Rack, Wall } from './Wall'
 const MIN = 10
 function Frame({ title, intro, children }: { title: string; intro?: ReactNode; children: ReactNode }) {
   return (
-    <main className="grid min-h-dvh grid-rows-[8.5rem_1fr] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
-      <Wall><Rack /></Wall>
-      <div className="flex justify-center px-5 py-9 lg:items-center lg:py-10"><div key={title} className="stagger w-full max-w-sm">
-        <div className="sway-host mb-5 w-14 lg:mb-6"><HangerIcon sway={16} className="w-14 text-accent" /></div>
-        <h1 className="font-display text-4xl leading-tight font-bold">{title}</h1>{intro ? <div className="mt-2 text-ink-2">{intro}</div> : <span hidden />}<div className="mt-7">{children}</div>
+    <main className="grid min-h-dvh grid-rows-[8.5rem_1fr] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1 short:grid-cols-[2fr_3fr] short:grid-rows-1">
+      <Wall className="short:sticky! short:top-0 short:h-dvh"><Rack /></Wall>
+      <div className="flex justify-center px-5 py-9 lg:items-center lg:py-10 short:py-5"><div key={title} className="stagger w-full max-w-sm">
+        <div className="sway-host mb-5 w-14 lg:mb-6 short:hidden"><HangerIcon sway={16} className="w-14 text-accent" /></div>
+        <h1 className="font-display text-4xl leading-tight font-bold short:text-3xl">{title}</h1>{intro ? <div className="mt-2 text-ink-2">{intro}</div> : <span hidden />}<div className="mt-7 short:mt-4">{children}</div>
       </div></div>
     </main>
   )

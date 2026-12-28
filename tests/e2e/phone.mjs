@@ -99,4 +99,14 @@ async function sideways(open) {
     assert.deepEqual(s.problems, [])
   } finally { await s.close() }
 }
-export default async (open) => { const r = await Promise.allSettled([upright(open), sideways(open)]); for (const x of r) if (x.status === 'rejected') throw x.reason }
+/** Signing in with the phone sideways: the rail hangs beside the form, so the first button is on the screen without scrolling. */
+async function door(open) {
+  const s = await open({ width: 740, height: 360, mobile: true, signIn: false }), { page } = s
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await s.go('/')
+    const google = await page.getByRole('button', { name: 'Continue with Google' }).boundingBox(), wall = await page.locator('.wall').boundingBox()
+    assert.ok(google.y + google.height < 360, 'the first button shows without scrolling'); assert.ok(wall.height === 360 && wall.x + wall.width <= google.x, 'the rail is beside the form')
+    assert.deepEqual(await s.overflow(), []); assert.deepEqual(s.problems, [])
+  } finally { await s.close() }
+}
+export default async (open) => { const r = await Promise.allSettled([upright(open), sideways(open), door(open)]); for (const x of r) if (x.status === 'rejected') throw x.reason }
