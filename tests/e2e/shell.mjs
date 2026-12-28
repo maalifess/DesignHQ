@@ -32,9 +32,14 @@ export default async function (open) {
     assert.equal(await page.getByLabel('What needs doing?').inputValue(), 'Kept text', 'typed text survives a failed save')
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: 'Use dark theme' }).click()
+    assert.equal(await page.getByRole('button', { name: /theme/i }).count(), 0, 'the theme lives in Settings only')
+    await s.go('/settings?section=preferences')
+    const dark = page.getByRole('radio', { name: 'Dark' }).or(page.getByRole('button', { name: 'Dark', exact: true })).first()
+    await dark.click()
+    await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
-    await page.reload(); await page.getByRole('button', { name: 'Use light theme' }).waitFor()
+    await page.reload(); await dark.waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'the choice is remembered')
 
     await m.page.getByRole('button', { name: 'More' }).last().click()
     await m.page.getByRole('link', { name: 'Calculators' }).last().click()

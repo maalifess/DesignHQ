@@ -6,10 +6,12 @@ import { MATERIAL_KIND, MATERIAL_STATUS } from '@/lib/constants'
 import { createRow, trashRow, updateRow, useProjectMap, useRows } from '@/lib/db'
 import { money, slugify, today } from '@/lib/format'
 import { copyFile, removeFiles } from '@/lib/images'
+import { useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Material, MaterialKind, MaterialStatus } from '@/lib/types'
-import { Button, EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
+import { Button, cx, EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
+import { letLeave, SETTLED } from './collection/moving'
 import { Budget } from './materials/Budget'
 import { csv, lineTotal, totals } from './materials/calc'
 import { MaterialDialog } from './materials/MaterialDialog'
@@ -30,6 +32,9 @@ export default function Materials() {
   const [groupBy, setGroupBy] = useState<GroupBy>('status'), [search, setSearch] = useState(''), [kind, setKind] = useState<MaterialKind | ''>(''), [collection, setCollection] = useState<CollectionChoice>('all')
   const [editing, setEditing] = useState<{ material: Material | null; project: string | null } | null>(null)
   useNewParam((project) => setEditing({ material: null, project }))
+  const list = useGlide<HTMLDivElement>(), first = useStagger(!loading)
+  // A changed material moves to another group as a new row, so it needs telling where its highlight should slide from.
+  const [changed, setChanged] = useState<{ id: string; from: MaterialStatus } | null>(null)
   const chosen = collection === 'all' || collection === 'none' ? null : collection
   const project = chosen ? projects.get(chosen) : undefined
 
@@ -46,9 +51,10 @@ export default function Materials() {
   }, [shown, groupBy, projects])
   const sums = totals(scoped)
 
+  const put = (id: string, from: MaterialStatus, status: MaterialStatus) => { setChanged({ id, from }); setTimeout(() => setChanged(null), 500); return updateRow('materials', id, { status }) }
   const setStatus = async (m: Material, status: MaterialStatus) => {
-    const row = await updateRow('materials', m.id, { status })
-    if (row) toast.ok(`${m.name}: ${MATERIAL_STATUS[status].toLowerCase()}`, { label: 'Undo', run: () => void updateRow('materials', m.id, { status: m.status }) })
+    const row = await put(m.id, m.status, status)
+    if (row) toast.ok(`${m.name}: ${MATERIAL_STATUS[status].toLowerCase()}`, { label: 'Undo', run: () => void put(m.id, status, m.status) })
   }
   const duplicate = async (m: Material) => {
     const image_path = m.image_path ? await copyFile(m.image_path) : null
@@ -88,10 +94,10 @@ export default function Materials() {
           <Button variant="ghost" icon={Download} disabled={!shown.length} onClick={exportCsv}>Export list</Button>
         </div>
         {!shown.length ? <EmptyState icon={SearchX} title={scoped.length ? 'No materials match' : 'Nothing here yet'} action={scoped.length ? <Button onClick={() => { setSearch(''); setKind('') }}>Clear search</Button> : <><Button variant="primary" onClick={() => setEditing({ material: null, project: chosen })}>Add material</Button><Button onClick={() => setCollection('all')}>See all collections</Button></>}>{scoped.length ? 'Try another word or kind.' : 'Add the first thing this collection needs.'}</EmptyState>
-          : <div className="space-y-6">{groups.map((g) => (
+          : <div ref={list} className={cx('relative space-y-6', first || SETTLED)}>{groups.map((g) => (
             <section key={g.key || 'none'} aria-label={g.title}>
-              <h2 className="mb-2 flex items-baseline justify-between gap-3 px-1"><span className="min-w-0 truncate font-display text-xl font-bold">{g.title} <span className="font-sans text-sm font-semibold text-ink-2">{g.items.length}</span></span><span className="shrink-0 text-sm font-semibold text-ink-2 tabular-nums">{money(g.items.reduce((n, m) => n + lineTotal(m), 0) / 100, currency)}</span></h2>
-              <ul className="rounded-xl border border-line bg-surface">{g.items.map((m) => <MaterialRow key={m.id} m={m} currency={currency} collection={groupBy === 'collection' ? undefined : projects.get(m.project_id ?? '')?.title} onEdit={() => setEditing({ material: m, project: m.project_id })} onStatus={(s) => void setStatus(m, s)} onDuplicate={() => void duplicate(m)} onTrash={() => void trashRow('materials', m.id, m.name)} />)}</ul>
+              <h2 data-flip={`${groupBy}-${g.key}`} className="mb-2 flex items-baseline justify-between gap-3 px-1"><span className="min-w-0 truncate font-display text-xl font-bold">{g.title} <span className="font-sans text-sm font-semibold text-ink-2">{g.items.length}</span></span><span className="shrink-0 text-sm font-semibold text-ink-2 tabular-nums">{money(g.items.reduce((n, m) => n + lineTotal(m), 0) / 100, currency)}</span></h2>
+              <ul className="rounded-2xl border border-line bg-surface shadow-soft">{g.items.map((m) => <MaterialRow key={m.id} m={m} from={changed?.id === m.id ? changed.from : undefined} currency={currency} collection={groupBy === 'collection' ? undefined : projects.get(m.project_id ?? '')?.title} onEdit={() => setEditing({ material: m, project: m.project_id })} onStatus={(s) => void setStatus(m, s)} onDuplicate={() => void duplicate(m)} onTrash={() => { letLeave(m.id); void trashRow('materials', m.id, m.name) }} />)}</ul>
             </section>))}</div>}
       </>}
     {editing && <MaterialDialog material={editing.material} project={editing.project} onClose={() => setEditing(null)} onAdded={(m) => { setSearch(''); setKind(''); if (!inCollection(collection, m.project_id)) setCollection('all') }} />}

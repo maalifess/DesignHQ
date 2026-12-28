@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import { AuthError, Claim, NewPassword, NotOwner, SignIn } from '@/app/AuthScreens'
+import { lazy, Suspense, useRef } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { AuthError, Claim, NewPassword, NotOwner, Offered, SignIn } from '@/app/AuthScreens'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { Layout } from '@/app/Layout'
 import { Toaster } from '@/app/Toaster'
@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { queryClient } from '@/lib/db'
 import { ConfirmHost, Spinner } from '@/ui'
 
+const Welcome = lazy(() => import('@/pages/welcome/Welcome'))
 const Studio = lazy(() => import('@/pages/Studio'))
 const Collections = lazy(() => import('@/pages/Collections'))
 const Collection = lazy(() => import('@/pages/collection/Collection'))
@@ -28,15 +29,21 @@ const Settings = lazy(() => import('@/pages/Settings'))
 const PublicPortfolio = lazy(() => import('@/pages/PublicPortfolio'))
 
 function Gate() {
-  const { status } = useAuth()
-  switch (status) {
-    case 'loading': return <Spinner label="Opening the studio" />
+  const { status, welcome } = useAuth()
+  const again = useLocation().pathname === '/welcome'
+  // While one screen of signing in leads to the next, it stays up until the answer is in.
+  const last = useRef(status)
+  const show = status === 'loading' && last.current !== 'ready' ? last.current : status
+  last.current = show
+  switch (show) {
+    case 'loading': return <div className="grid min-h-dvh place-items-center"><Spinner label="Opening the studio" /></div>
     case 'signed-out': return <SignIn />
     case 'recovery': return <NewPassword />
     case 'unclaimed': return <Claim />
+    case 'offered': return <Offered />
     case 'not-owner': return <NotOwner />
     case 'error': return <AuthError />
-    case 'ready': return <Layout />
+    case 'ready': return welcome || again ? <Welcome again={!welcome} /> : <Layout />
   }
 }
 const OldProject = () => <Navigate to={`/collections/${useParams().id}`} replace />
@@ -44,7 +51,7 @@ const OldProject = () => <Navigate to={`/collections/${useParams().id}`} replace
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}><BrowserRouter><ErrorBoundary><AuthProvider>
-      <Suspense fallback={<Spinner />}><Routes>
+      <Suspense fallback={<div className="grid min-h-dvh place-items-center"><Spinner /></div>}><Routes>
         <Route path="/p/:slug" element={<PublicPortfolio />} />
         <Route element={<Gate />}>
           <Route index element={<Studio />} />
@@ -57,6 +64,7 @@ export default function App() {
           <Route path="fit-book" element={<FitBook />} /><Route path="fit-book/:id" element={<FitBook />} />
           <Route path="materials" element={<Materials />} /><Route path="tools" element={<Tools />} />
           <Route path="portfolio" element={<Portfolio />} /><Route path="settings" element={<Settings />} />
+          <Route path="welcome" element={null} />
           <Route path="projects" element={<Navigate to="/collections" replace />} /><Route path="projects/:id" element={<OldProject />} /><Route path="moodboards" element={<Navigate to="/boards" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

@@ -33,8 +33,8 @@ function Editor({ row, other, setLeaving }: { row: FitProfile; other?: string; s
   useTitle(p.name || 'Fit profile')
   const { units } = useProfile()
   const navigate = useNavigate()
-  const [own, setUnit] = useState<Unit | null>(null), [active, setActive] = useState<string | null>(null)
-  const unit = own ?? units, body = p.measurements ?? {}
+  const [own, setUnit] = useState<Unit | null>(null), [active, setActive] = useState<string | null>(null), [over, setOver] = useState<string | null>(null)
+  const unit = own ?? units, body = p.measurements ?? {}, looking = active ?? over
   const form = useRef<HTMLDivElement>(null)
   const set = (id: string, cm: number | null) => edit((now) => { const { [id]: _old, ...rest } = now.measurements ?? {}; return { measurements: cm === null ? rest : { ...rest, [id]: cm } } })
   const setImage = async (image_path: string | null) => { const old = p.image_path; if (await save({ image_path }) && old) void removeFiles([old]) }
@@ -45,20 +45,20 @@ function Editor({ row, other, setLeaving }: { row: FitProfile; other?: string; s
   return (
     <div onBlur={settle}>
       <Back />
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <header className="enter mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h1 className="min-w-0 flex-[1_1_18rem]"><TitleInput label="Name" value={p.name} maxLength={120} onChange={(e) => edit({ name: e.target.value })} /></h1>
         <div className="flex items-center gap-1.5"><SaveStatus state={state} retry={() => void flush()} />
           <Segmented label="Unit" value={unit} onChange={setUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }]} />
           <Menu label="More for this profile" items={[other !== undefined && { label: 'Compare with someone', icon: ArrowLeftRight, onSelect: () => navigate(`/fit-book?compare=${row.id},${other}`) }, { label: 'Duplicate', icon: Copy, onSelect: () => void duplicate() }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trash() }]} /></div>
       </header>
-      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <div className="enter grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <div className="sticky top-20 self-start lg:top-6">
-          <Figure active={active} filled={(id) => isMeasured(body[id])} onPick={(id) => form.current?.querySelector<HTMLInputElement>(`input[data-id="${id}"]`)?.focus()} label={`Front figure showing where each measurement is taken. ${count} of ${BODY_MEASUREMENTS.length} filled in.`} className="mx-auto max-h-[62dvh] w-full" />
-          <p className="mt-2 hidden min-h-18 text-center text-sm text-ink-2 sm:block">{active ? GUIDE[active]?.how : `${count} of ${BODY_MEASUREMENTS.length} measured. Tap a line to fill it in.`}</p>
+          <Figure active={looking} onLook={setOver} filled={(id) => isMeasured(body[id])} onPick={(id) => form.current?.querySelector<HTMLInputElement>(`input[data-id="${id}"]`)?.focus()} label={`Front figure showing where each measurement is taken. ${count} of ${BODY_MEASUREMENTS.length} filled in.`} className="mx-auto max-h-[62dvh] w-full" />
+          <p className="mt-2 hidden min-h-18 text-center text-sm text-ink-2 sm:block"><span key={looking} className="fade-in block">{looking ? GUIDE[looking]?.how : `${count} of ${BODY_MEASUREMENTS.length} measured. Tap a line to fill it in.`}</span></p>
         </div>
         <div ref={form} className="grid min-w-0 gap-7">
           {GROUPS.map((g) => <section key={g.title} aria-label={g.title}><h2 className="mb-2.5 font-display text-xl font-bold">{g.title}</h2>
-            <div className="grid gap-x-5 gap-y-3 md:grid-cols-2 xl:grid-cols-3">{g.items.map((m) => <MeasureBox key={`${m.id}-${unit}`} id={m.id} name={m.name} unit={unit} cm={body[m.id]} onChange={(cm) => set(m.id, cm)} onActive={setActive} active={active === m.id} />)}</div></section>)}
+            <div className="grid gap-x-5 gap-y-3 md:grid-cols-2 xl:grid-cols-3">{g.items.map((m) => <MeasureBox key={`${m.id}-${unit}`} id={m.id} name={m.name} unit={unit} cm={body[m.id]} onChange={(cm) => set(m.id, cm)} onActive={setActive} onLook={setOver} active={active === m.id} looked={looking === m.id} />)}</div></section>)}
         </div>
       </div>
       <div className="mt-8 grid gap-5 border-t border-line pt-6 md:grid-cols-[minmax(0,1fr)_16rem]">
@@ -71,13 +71,13 @@ function Editor({ row, other, setLeaving }: { row: FitProfile; other?: string; s
 }
 
 /** Keeps exactly what she typed until it is valid and she has moved on, so an odd entry is never thrown away. */
-function MeasureBox({ id, name, unit, cm, onChange, onActive, active }: { id: string; name: string; unit: Unit; cm: number | undefined; onChange: (cm: number | null) => void; onActive: (id: string | null) => void; active: boolean }) {
+function MeasureBox({ id, name, unit, cm, onChange, onActive, onLook, active, looked }: { id: string; name: string; unit: Unit; cm: number | undefined; onChange: (cm: number | null) => void; onActive: (id: string | null) => void; onLook: (id: string | null) => void; active: boolean; looked: boolean }) {
   const [text, setText] = useState<string | null>(null), [left, setLeft] = useState(false)
   const field = useId()
   const parsed = text === null ? null : parseMeasure(text, unit), problem = left && parsed && !parsed.ok ? parsed.message : null
   return (
-    <div>
-      <label htmlFor={field} className="mb-1 block text-sm font-semibold">{name}</label>
+    <div onMouseEnter={() => onLook(id)} onMouseLeave={() => onLook(null)}>
+      <label htmlFor={field} className={cx('mb-1 block text-sm font-semibold transition-colors duration-200', looked && 'text-accent')}>{name}</label>
       <span className="relative block"><input id={field} data-id={id} type="text" inputMode={unit === 'cm' ? 'decimal' : 'text'} autoComplete="off" value={text ?? (isMeasured(cm) ? editableCm(cm, unit) : '')} aria-invalid={problem ? true : undefined} aria-describedby={`${field}-d`}
         onFocus={(e) => { onActive(id); setLeft(false); e.target.select() }}
         onChange={(e) => { setText(e.target.value); const r = parseMeasure(e.target.value, unit); if (r.ok) onChange(r.cm) }}

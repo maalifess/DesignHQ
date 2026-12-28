@@ -1,7 +1,8 @@
 import { CornerDownLeft, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProjectMap, useRows } from '@/lib/db'
+import { fadeAway, Pill } from '@/lib/motion'
 import { cx, type Icon } from '@/ui'
 import { ALL_NAV } from './navItems'
 
@@ -38,21 +39,23 @@ function Results({ close }: { close: () => void }) {
     return hits.filter((h) => words.every((w) => h.hay.includes(w))).sort((a, b) => score(b) - score(a)).slice(0, 40)
   }, [q, hits])
   const cur = Math.min(at, found.length - 1)
-  useEffect(() => { list.current?.children[cur]?.scrollIntoView({ block: 'nearest' }) }, [cur])
+  useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }) }, [cur])
   const pick = (h?: Hit) => { if (h) { close(); go(h.to) } }
   return (<>
     <div className="flex items-center gap-3 border-b border-line px-4"><Search className="size-5 shrink-0 text-ink-2" aria-hidden />
       <input autoFocus role="combobox" aria-expanded aria-controls="search-hits" aria-activedescendant={found[cur] ? `hit-${cur}` : undefined} aria-label="Search the studio" placeholder="Search the studio" value={q} onChange={(e) => { setQ(e.target.value); setAt(0) }} className="min-h-14 w-full bg-transparent text-lg outline-none"
         onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((cur + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % Math.max(found.length, 1)) } else if (e.key === 'Enter') { e.preventDefault(); pick(found[cur]) } }} /></div>
-    <ul ref={list} id="search-hits" role="listbox" aria-label="Results" className="max-h-[min(60vh,26rem)] overflow-y-auto p-2">
-      {found.map((h, i) => <li key={h.key} id={`hit-${i}`} role="option" aria-selected={i === cur} onPointerMove={() => setAt(i)} onClick={() => pick(h)} className={cx('flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-1.5', i === cur && 'bg-sunk')}><h.icon className="size-4.5 shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{h.title}</span><span className="block truncate text-sm text-ink-2">{h.sub}</span></span>{i === cur && <CornerDownLeft className="size-4 text-ink-2" aria-hidden />}</li>)}
+    <ul ref={list} id="search-hits" role="listbox" aria-label="Results" className="relative isolate max-h-[min(60vh,26rem)] overflow-y-auto p-2">
+      <Pill on="[aria-selected=true]" className="-z-1 rounded-lg bg-sunk duration-150!" />
+      {found.map((h, i) => <li key={h.key} id={`hit-${i}`} role="option" aria-selected={i === cur} onPointerMove={() => setAt(i)} onClick={() => pick(h)} className={cx('flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-3 py-1.5')}><h.icon className="size-4.5 shrink-0 text-accent" aria-hidden /><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{h.title}</span><span className="block truncate text-sm text-ink-2">{h.sub}</span></span>{i === cur && <CornerDownLeft className="size-4 text-ink-2" aria-hidden />}</li>)}
       {!found.length && <li className="px-3 py-8 text-center text-ink-2">Nothing matches “{q}”.</li>}
     </ul>
   </>)
 }
-export function SearchPalette({ open, close }: { open: boolean; close: () => void }) {
+export const SearchPalette = ({ open, close }: { open: boolean; close: () => void }) => (open ? <Palette close={close} /> : null)
+function Palette({ close }: { close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current; if (open && d && !d.open) d.showModal() }, [open])
-  if (!open) return null
-  return <dialog ref={ref} aria-label="Search" onClose={close} onClick={(e) => { if (e.target === e.currentTarget) close() }} className="mx-auto mt-[10vh] w-[calc(100vw-1.5rem)] max-w-xl rounded-xl bg-surface p-0 shadow-float"><div><Results close={close} /></div></dialog>
+  // Closing it here, while it is still on the page, lets it fade and gives the focus back to whatever had it.
+  useLayoutEffect(() => { const d = ref.current, since = performance.now(); if (d && !d.open) d.showModal(); return () => { if (!d?.open) return; if (performance.now() - since > 60) fadeAway(d, 'dialog'); d.close() } }, [])
+  return <dialog ref={ref} aria-label="Search" onCancel={(e) => { e.preventDefault(); close() }} onClick={(e) => { if (e.target === e.currentTarget) close() }} className="mx-auto mt-[10vh] w-[calc(100vw-1.5rem)] max-w-xl rounded-2xl border border-line/70 bg-surface p-0 shadow-float"><div><Results close={close} /></div></dialog>
 }

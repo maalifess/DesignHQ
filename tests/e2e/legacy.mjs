@@ -4,7 +4,7 @@ import { LOCAL_USER } from '../../scripts/local/seed.mjs'
 import { APP } from './kit.mjs'
 // Pictures the first version kept inside the database move to file storage when she opens the app.
 export default async function (open) {
-  const sb = createClient(`http://127.0.0.1:${APP.split(':').pop().replace('51', '543')}`, 'local', { auth: { persistSession: false, autoRefreshToken: false } })
+  const sb = createClient(`http://127.0.0.1:${Number(APP.split(':').pop()) + 49200}`, 'local', { auth: { persistSession: false, autoRefreshToken: false } })
   assert.ifError((await sb.auth.signInWithPassword(LOCAL_USER)).error)
   const dot = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   const title = `Old drawing ${Date.now()}`

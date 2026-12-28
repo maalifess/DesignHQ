@@ -1,6 +1,8 @@
 // Words for the top of the studio. No imports, so the tests can run this file on its own.
 export const greeting = (hour: number) => (hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : 'Good evening')
 
+export const partOfDay = (hour: number) => (hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : hour >= 17 && hour < 21 ? 'evening' : 'night')
+
 export interface Outlook {
   late: number
   due: number

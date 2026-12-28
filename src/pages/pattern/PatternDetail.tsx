@@ -16,7 +16,7 @@ import { useAutosave } from './useAutosave'
 
 const TABS = [{ value: 'details', label: 'Details' }, { value: 'pieces', label: 'Pieces' }, { value: 'sizes', label: 'Size chart' }, { value: 'check', label: 'Check the fit' }] as const
 type Tab = (typeof TABS)[number]['value']
-const Back = () => <Link to="/patterns" className="no-print -ml-1.5 inline-flex min-h-10 items-center gap-1 rounded-md px-1.5 text-sm font-semibold text-ink-2 hover:text-ink"><ChevronLeft className="size-4" aria-hidden />All patterns</Link>
+const Back = () => <Link to="/patterns" className="no-print group -ml-1.5 inline-flex min-h-10 items-center gap-1 rounded-md px-1.5 text-sm font-semibold text-ink-2 transition-colors duration-200 hover:text-ink"><ChevronLeft className="size-4 transition-[translate] duration-250 ease-out group-hover:-translate-x-0.5" aria-hidden />All patterns</Link>
 
 export default function PatternDetail() {
   const { id } = useParams()
@@ -61,13 +61,13 @@ function Editor({ row, rows, setLeaving }: { row: Pattern; rows: Pattern[]; setL
   return (
     <div onBlur={settle}>
       <Back />
-      <header className="no-print mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <header className="no-print enter mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <h1 className="min-w-0 flex-[1_1_18rem]"><TitleInput label="Pattern title" value={p.title} maxLength={160} onChange={(e) => edit({ title: e.target.value })} /></h1>
         <div className="flex items-center gap-1.5"><SaveStatus state={state} retry={() => void flush()} /><Button icon={FileDown} busy={busy === 'pdf'} onClick={() => void sheet()}>Pattern sheet PDF</Button>
           <Menu label="More for this pattern" items={[{ label: 'Duplicate', icon: Copy, onSelect: () => void duplicate(), disabled: busy === 'copy' }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trash() }]} /></div>
       </header>
       <Segmented className="no-print mb-6 w-fit" label="Section" value={tab} onChange={(v) => setParams((s) => { if (v === 'details') s.delete('tab'); else s.set('tab', v); return s }, { replace: true })} options={[...TABS]} />
-      {tab === 'details' ? <DetailsTab auto={auto} rows={rows} /> : tab === 'pieces' ? <PiecesTab auto={auto} /> : tab === 'sizes' ? <SizesTab auto={auto} /> : <CheckTab pattern={p} onAddChart={() => setParams({ tab: 'sizes' }, { replace: true })} />}
+      <div key={tab} className="enter">{tab === 'details' ? <DetailsTab auto={auto} rows={rows} /> : tab === 'pieces' ? <PiecesTab auto={auto} /> : tab === 'sizes' ? <SizesTab auto={auto} /> : <CheckTab pattern={p} onAddChart={() => setParams({ tab: 'sizes' }, { replace: true })} />}</div>
     </div>
   )
 }

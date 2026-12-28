@@ -9,6 +9,7 @@ import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { FitProfile } from '@/lib/types'
 import { Button, Dialog, EmptyState, ErrorState, Field, Input, Menu, PageHeader, SearchInput, Select, Skeleton, StudioImage } from '@/ui'
+import { GlideList, letLeave } from '@/pages/collection/moving'
 import { Compare } from './Compare'
 import { isMeasured, showCm } from './measure'
 import { duplicateProfile, FIT_KIND, FIT_KINDS } from './profiles'
@@ -34,16 +35,16 @@ export function ProfileList() {
       : !rows.length ? <EmptyState icon={Ruler} title="No one measured yet" action={<Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>Add profile</Button>}>Add a model, a client or your dress form. A drawing shows where to take each measurement.</EmptyState> : <>
         {rows.length > 5 && <SearchInput value={q} onChange={setQ} label="Search profiles" className="mb-4 max-w-sm" />}
         {!shown.length ? <EmptyState icon={Ruler} title="No one by that name" action={<Button onClick={() => setQ('')}>Clear search</Button>} /> :
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">{shown.map((p) => { const count = BODY_MEASUREMENTS.filter((m) => isMeasured(p.measurements?.[m.id])).length; return (
-            <li key={p.id} className="relative flex items-center gap-1 pr-2 hover:bg-sunk/40">
+          <GlideList className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-soft">{shown.map((p) => { const count = BODY_MEASUREMENTS.filter((m) => isMeasured(p.measurements?.[m.id])).length; return (
+            <li key={p.id} data-flip={p.id} className="group relative flex items-center gap-1 bg-surface pr-2 transition-[background-color] duration-200 hover:bg-[color-mix(in_srgb,var(--sunk)_40%,var(--surface))]">
               <Link to={`/fit-book/${p.id}`} className="grid min-w-0 flex-1 grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 py-3.5 pl-4 focus-visible:-outline-offset-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
-                {p.image_path ? <StudioImage path={p.image_path} alt="" className="size-14 rounded-full" /> : <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-blush text-accent">{p.kind === 'dress_form' ? <DressForm className="h-9" /> : <UserRound className="size-6" />}</span>}
+                {p.image_path ? <StudioImage path={p.image_path} alt="" className="size-14 rounded-full transition-[scale] duration-300 ease-spring group-hover:scale-106" /> : <span aria-hidden className="flex size-14 items-center justify-center rounded-full bg-blush text-accent transition-[scale] duration-300 ease-spring group-hover:scale-106">{p.kind === 'dress_form' ? <DressForm className="h-9" /> : <UserRound className="size-6" />}</span>}
                 <span className="min-w-0"><span className="block truncate font-display text-xl font-bold">{p.name}</span><span className="block truncate text-sm text-ink-2">{FIT_KIND[p.kind] ?? 'Profile'}, {count ? `${count} of ${BODY_MEASUREMENTS.length} measured` : 'not measured yet'}</span></span>
                 <span className="col-span-2 grid grid-cols-3 gap-4 sm:col-span-1 sm:w-80">{KEY.map((m) => <span key={m.id} className="border-l-2 border-tape pl-2.5"><span className="block text-sm text-ink-2">{m.name}</span><span className="block font-bold tabular-nums">{isMeasured(p.measurements?.[m.id]) ? showCm(p.measurements[m.id], units) : <span className="font-normal text-ink-2">Not yet</span>}</span></span>)}</span>
               </Link>
-              <Menu label={`More for ${p.name}`} items={[{ label: 'Duplicate', icon: Copy, disabled: busy === p.id, onSelect: () => void duplicate(p) }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trashRow('fit_profiles', p.id, p.name) }]} />
+              <Menu label={`More for ${p.name}`} items={[{ label: 'Duplicate', icon: Copy, disabled: busy === p.id, onSelect: () => void duplicate(p) }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => { letLeave(p.id); void trashRow('fit_profiles', p.id, p.name) } }]} />
               <span className="sr-only">Changed {ago(p.updated_at)}</span>
-            </li>) })}</ul>}
+            </li>) })}</GlideList>}
       </>}
     {adding && <NewProfile onClose={() => setAdding(false)} />}
   </>)

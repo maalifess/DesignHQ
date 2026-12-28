@@ -11,6 +11,7 @@ import { STAGES } from '@/lib/constants'
 import { dueLabel, urgency } from '@/lib/format'
 import { uploadImage, useImageUrl, type Uploaded } from '@/lib/images'
 import { useRows } from '@/lib/db'
+import { fadeAway, Pill } from '@/lib/motion'
 import type { Swatch } from '@/lib/types'
 
 export type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -19,12 +20,12 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 // ── Buttons ─────────────────────────────────────────────────────────────────
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-wine text-on-wine hover:bg-wine-hover',
-  secondary: 'border border-line-strong/70 bg-surface text-ink hover:border-line-strong hover:bg-sunk/60',
+  primary: 'btn-wine bg-wine text-on-wine',
+  secondary: 'border border-line-strong/70 bg-surface text-ink shadow-[inset_0_1px_0_var(--rim)] hover:border-line-strong hover:bg-sunk/60',
   ghost: 'text-ink hover:bg-sunk',
   danger: 'bg-bad-soft text-bad hover:brightness-95',
 }
-const BTN = 'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap transition-colors active:translate-y-px disabled:opacity-55'
+const BTN = 'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,filter,scale] duration-200 active:scale-97 disabled:opacity-55'
 const SIZE = { sm: 'min-h-9 px-3 text-sm', md: 'min-h-10.5 px-4' }
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: Variant; size?: 'sm' | 'md'; icon?: Icon; busy?: boolean }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', size = 'md', icon: I, busy, className, children, type = 'button', disabled, ...rest }, ref) {
@@ -40,7 +41,7 @@ export function LinkButton({ to, variant = 'secondary', size = 'md', icon: I, cl
 /** Icon-only button. `label` is required: it is the accessible name and the tooltip. */
 export const IconButton = forwardRef<HTMLButtonElement, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { icon: Icon; label: string; active?: boolean; variant?: Variant }>(
   function IconButton({ icon: I, label, active, variant = 'ghost', className, type = 'button', ...rest }, ref) {
-    return <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={active} className={cx('inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40', active ? 'bg-wine text-on-wine' : VARIANT[variant], className)} {...rest}><I className="size-4.5" aria-hidden /></button>
+    return <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={active} className={cx('inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,color,scale] duration-200 active:scale-90 disabled:opacity-40', active ? 'bg-wine text-on-wine' : VARIANT[variant], className)} {...rest}><I className="size-4.5" aria-hidden /></button>
   })
 
 // ── Form fields ─────────────────────────────────────────────────────────────
@@ -73,27 +74,44 @@ export function SearchInput({ value, onChange, label, className }: { value: stri
 /** A small set of exclusive choices, e.g. filters or views. */
 export function Segmented<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; icon?: Icon; count?: number }[]; label: string; className?: string }) {
   return (
-    <div role="group" aria-label={label} className={cx('flex max-w-full gap-1 overflow-x-auto rounded-lg bg-sunk p-1', className)}>
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors', o.value === value ? 'bg-raised text-accent shadow-lift' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="tabular-nums opacity-70">{o.count}</span>}</button>)}
+    <div role="group" aria-label={label} className={cx('relative isolate flex max-w-full gap-1 overflow-x-auto rounded-lg bg-sunk p-1 shadow-[inset_0_1px_2px_rgb(var(--shade)/0.07)]', className)}>
+      <Pill on="[aria-pressed=true]" className="-z-1 rounded-md bg-raised shadow-lift" />
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors duration-200', o.value === value ? 'text-accent' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="tabular-nums opacity-70">{o.count}</span>}</button>)}
     </div>
   )
 }
 export function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
     <label className="flex cursor-pointer items-start justify-between gap-4"><span><span className="block font-semibold">{label}</span>{hint && <span className="block text-sm text-ink-2">{hint}</span>}</span>
-      <span className="relative mt-0.5 inline-flex shrink-0"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" /><span className="h-6.5 w-11 rounded-full bg-line-strong transition-colors peer-checked:bg-wine peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-chalk" /><span className="absolute top-0.75 left-0.75 size-5 rounded-full bg-white transition-transform peer-checked:translate-x-4.5" /></span></label>
+      <span className="relative mt-0.5 inline-flex shrink-0"><input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" /><span className="h-6.5 w-11 rounded-full bg-line-strong transition-colors duration-300 peer-checked:bg-wine peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-chalk" /><span className="absolute top-0.75 left-0.75 size-5 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.35)] transition-[translate,scale] duration-300 ease-spring peer-checked:translate-x-4.5 peer-active:scale-90" /></span></label>
   )
 }
 
 // ── Dialogs ─────────────────────────────────────────────────────────────────
 /** Modal dialog with focus handling and Escape built in. Give it `onSubmit` to make it a form; the footer's submit button then works. */
-export function Dialog({ open, onClose, title, children, footer, size = 'md', onSubmit }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl'; onSubmit?: (e: FormEvent<HTMLFormElement>) => void }) {
+export const Dialog = ({ open, ...rest }: DialogProps & { open: boolean }) => (open ? <OpenDialog {...rest} /> : null)
+interface DialogProps { onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl'; onSubmit?: (e: FormEvent<HTMLFormElement>) => void }
+// A component of its own, because one that goes away as a whole is told while its dialog is still on the page, in time to fade.
+function OpenDialog({ onClose, title, children, footer, size = 'md', onSubmit }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const downOnBackdrop = useRef(false)
-  useLayoutEffect(() => { const d = ref.current; if (open && d && !d.open) d.showModal(); return () => { if (d?.open) d.close() } }, [open])
-  useEffect(() => { if (!open) return; document.documentElement.style.overflow = 'hidden'; return () => { if (document.querySelectorAll('dialog[open]').length === 0) document.documentElement.style.overflow = '' } }, [open])
-  if (!open) return null
+  useLayoutEffect(() => {
+    const d = ref.current, since = performance.now(), opener = document.activeElement
+    if (d && !d.open) {
+      d.showModal()
+      // Forms start in their first field. Not on a phone, where the keyboard would cover half of it.
+      if (d.querySelector('form') && matchMedia('(hover: hover)').matches) d.querySelector<HTMLElement>('form input:not([type=checkbox], [type=radio], [type=file], [type=color], [type=hidden], [type=date]), form textarea')?.focus()
+    }
+    return () => {
+      if (!d?.open) return
+      if (performance.now() - since > 60) fadeAway(d, 'dialog')
+      d.close()
+      // The browser gives the focus back, except when two dialogs go at once.
+      requestAnimationFrame(() => { if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }) })
+    }
+  }, [])
+  useEffect(() => { document.documentElement.style.overflow = 'hidden'; return () => { if (document.querySelectorAll('dialog[open]').length === 0) document.documentElement.style.overflow = '' } }, [])
   const body = (<>
     <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6"><h2 id={titleId} className="font-display text-2xl leading-tight font-bold break-words">{title}</h2><IconButton icon={X} label="Close" onClick={onClose} className="-mt-1.5 -mr-2" /></header>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 sm:px-6">{children}</div>
@@ -103,7 +121,7 @@ export function Dialog({ open, onClose, title, children, footer, size = 'md', on
   return createPortal(
     <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose() }}
       onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget }} onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) onClose() }}
-      className={cx('m-auto w-[calc(100vw-1.5rem)] rounded-2xl bg-surface p-0 text-ink shadow-float', { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl' }[size])}>
+      className={cx('m-auto w-[calc(100vw-1.5rem)] rounded-2xl border border-line/70 bg-surface p-0 text-ink shadow-float', { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl' }[size])}>
       {onSubmit ? <form className={shell} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); onSubmit(e) }}>{body}</form> : <div className={shell}>{body}</div>}
     </dialog>, document.body)
 }
@@ -124,13 +142,15 @@ export function Menu({ label, items, icon = Ellipsis, trigger, className }: { la
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null), pop = useRef<HTMLDivElement>(null)
   const list = items.filter((i): i is MenuItem => Boolean(i))
-  const close = (refocus = true) => { setPos(null); if (refocus) btn.current?.focus() }
+  const close = (refocus = true) => { fadeAway(pop.current, 'menu'); setPos(null); if (refocus) btn.current?.focus() }
   useLayoutEffect(() => {
     if (!pos || !pop.current || !btn.current) return
     const p = pop.current, r = btn.current.getBoundingClientRect()
     if (!p.matches(':popover-open')) p.showPopover()
     p.style.left = `${Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8))}px`
-    p.style.top = `${r.bottom + 4 + p.offsetHeight > innerHeight ? Math.max(8, r.top - p.offsetHeight - 4) : r.bottom + 4}px`
+    const up = r.bottom + 4 + p.offsetHeight > innerHeight
+    p.style.top = `${up ? Math.max(8, r.top - p.offsetHeight - 4) : r.bottom + 4}px`
+    p.style.transformOrigin = `${Math.round(r.left + r.width / 2 - parseFloat(p.style.left))}px ${up ? '100%' : '0'}`
     p.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus()
   }, [pos])
   useEffect(() => {
@@ -143,8 +163,8 @@ export function Menu({ label, items, icon = Ellipsis, trigger, className }: { la
   const open = (e: { preventDefault(): void; stopPropagation(): void }) => { e.preventDefault(); e.stopPropagation(); if (pos) close(); else setPos({ x: 0, y: 0 }) }
   const I = icon
   return (<>
-    <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={Boolean(pos)} aria-label={label} title={label} onClick={open} className={cx(!trigger && 'inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-sunk', className)}>{trigger ?? <I className="size-4.5" aria-hidden />}</button>
-    {pos && <div ref={pop} popover="manual" role="menu" aria-label={label} onClick={(e) => e.stopPropagation()} className="fixed inset-auto m-0 min-w-48 rounded-lg border border-line bg-raised p-1 text-ink shadow-float"
+    <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={Boolean(pos)} aria-label={label} title={label} onClick={open} className={cx(!trigger && 'inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90', className)}>{trigger ?? <I className="size-4.5" aria-hidden />}</button>
+    {pos && <div ref={pop} popover="manual" role="menu" aria-label={label} onClick={(e) => e.stopPropagation()} className="fixed inset-auto m-0 min-w-48 rounded-xl border border-line bg-raised p-1 text-ink shadow-float"
       onKeyDown={(e) => {
         if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close() }
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -152,25 +172,25 @@ export function Menu({ label, items, icon = Ellipsis, trigger, className }: { la
         const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')]
         all[(all.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
       }}>
-      {list.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} onClick={(e) => { e.preventDefault(); close(); i.onSelect() }} className={cx('flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium hover:bg-sunk disabled:opacity-45', i.danger && 'text-bad')}>{i.icon && <i.icon className="size-4" aria-hidden />}{i.label}</button>)}
+      {list.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} onClick={(e) => { e.preventDefault(); close(); i.onSelect() }} className={cx('flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium transition-colors duration-150 hover:bg-sunk disabled:opacity-45', i.danger && 'text-bad')}>{i.icon && <i.icon className="size-4" aria-hidden />}{i.label}</button>)}
     </div>}
   </>)
 }
 
 // ── Page furniture ──────────────────────────────────────────────────────────
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
-  return <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4"><div className="min-w-0"><h1 className="font-display text-3xl leading-tight font-bold break-words sm:text-4xl">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-ink-2">{description}</p>}</div>{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}</header>
+  return <header className="enter mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4"><div className="min-w-0"><h1 className="font-display text-3xl leading-tight font-bold break-words sm:text-4xl">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-ink-2">{description}</p>}</div>{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}</header>
 }
 export function EmptyState({ icon: I, title, children, action }: { icon: Icon; title: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-line px-6 py-12 text-center"><I className="mb-3 size-8 text-accent" aria-hidden /><h3 className="font-display text-xl font-bold">{title}</h3>{children && <p className="mt-1.5 max-w-md text-ink-2">{children}</p>}{action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}</div>
+  return <div className="sway-host enter flex flex-col items-center rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center"><span className="sway mb-3 flex size-14 items-center justify-center rounded-full bg-blush text-accent" data-sway="12"><I className="size-7" aria-hidden /></span><h3 className="font-display text-xl font-bold">{title}</h3>{children && <p className="mt-1.5 max-w-md text-ink-2">{children}</p>}{action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}</div>
 }
 export function ErrorState({ message, retry }: { message: string; retry?: () => unknown }) {
   return <div role="alert" className="flex flex-col items-center rounded-xl bg-bad-soft px-6 py-10 text-center"><TriangleAlert className="mb-3 size-7 text-bad" aria-hidden /><p className="max-w-md font-medium">{message}</p>{retry && <Button className="mt-4" onClick={() => void retry()}>Try again</Button>}</div>
 }
-export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cx('animate-pulse rounded-lg bg-sunk', className)} />
-export const Spinner = ({ label = 'Loading' }: { label?: string }) => <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-ink-2"><LoaderCircle className="size-5 animate-spin" aria-hidden />{label}</div>
+export const Skeleton = ({ className }: { className?: string }) => <div aria-hidden className={cx('skeleton rounded-lg', className)} />
+export const Spinner = ({ label = 'Loading' }: { label?: string }) => <div role="status" className="flex min-h-40 flex-col items-center justify-center gap-3 text-ink-2 [animation:fade_0.4s_ease-out_0.15s_backwards]"><HangerIcon className="swinging w-11 text-accent" />{label}</div>
 /** The standard white panel. */
-export const Panel = ({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) => <section className={cx('min-w-0 rounded-xl border border-line bg-surface p-5', className)}>{title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="font-display text-xl font-bold">{title}</h2>{action}</div>}{children}</section>
+export const Panel = ({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) => <section className={cx('min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-soft', className)}>{title && <div className="mb-4 flex items-center justify-between gap-3"><h2 className="font-display text-xl font-bold">{title}</h2>{action}</div>}{children}</section>
 
 type Tone = 'plain' | 'wine' | 'chalk' | 'tape' | 'good' | 'bad'
 const TONE: Record<Tone, string> = { plain: 'bg-sunk text-ink-2', wine: 'bg-blush text-accent', chalk: 'bg-chalk-soft text-chalk', tape: 'bg-tape-soft text-tape-ink', good: 'bg-good-soft text-good', bad: 'bg-bad-soft text-bad' }
@@ -181,20 +201,21 @@ export const DueChip = ({ day, done }: { day: string | null; done?: boolean }) =
 /** Progress through the nine stages, drawn as a tape measure. Pass onChange to let people set the stage. */
 export function TapeMeasure({ stage, onChange, compact }: { stage: number; onChange?: (n: number) => void; compact?: boolean }) {
   if (compact) return (
-    <div role="img" aria-label={`Stage ${stage} of 9: ${STAGES[stage - 1]}`} className="relative h-3.5 overflow-hidden rounded-xs bg-sunk"><div className="h-full bg-tape" style={{ width: `${(stage / 9) * 100}%` }} /><div aria-hidden className="absolute inset-0 grid grid-cols-9">{STAGES.map((s) => <span key={s} className="border-r border-[#2a1019]/45 last:border-0" style={{ height: '55%' }} />)}</div></div>
+    <div role="img" aria-label={`Stage ${stage} of 9: ${STAGES[stage - 1]}`} className="relative h-3.5 overflow-hidden rounded-xs bg-sunk"><div className="tape-in h-full bg-tape transition-[width] duration-700 ease-out" style={{ width: `${(stage / 9) * 100}%` }} /><div aria-hidden className="absolute inset-0 grid grid-cols-9">{STAGES.map((s) => <span key={s} className="border-r border-[#2a1019]/45 last:border-0" style={{ height: '55%' }} />)}</div></div>
   )
   return (
     <ol className="grid grid-cols-3 overflow-hidden rounded-md border border-line sm:grid-cols-9">
       {STAGES.map((name, i) => {
         const n = i + 1, on = n <= stage
         const inner = <><span aria-hidden className="absolute top-0 right-0 h-3 border-r-2 border-[#2a1019]/60" /><span aria-hidden className="absolute top-0 right-1/2 h-1.5 border-r border-[#2a1019]/45" /><span className="block font-display text-lg leading-none font-bold tabular-nums">{n}</span><span className="mt-1 block truncate text-xs font-medium">{name}</span></>
-        const cls = cx('relative block h-full w-full px-2.5 pt-4 pb-2.5 text-left', on ? 'bg-tape text-[#2a1019]' : 'bg-sunk text-ink-2')
-        return <li key={name} className="min-w-0">{onChange ? <button type="button" aria-current={n === stage ? 'step' : undefined} title={`Set stage to ${name}`} onClick={() => onChange(n)} className={cx(cls, 'transition-[filter] hover:brightness-95 focus-visible:-outline-offset-3')}>{inner}</button> : <span aria-current={n === stage ? 'step' : undefined} className={cls}>{inner}</span>}</li>
+        const cls = cx('relative block h-full w-full px-2.5 pt-4 pb-2.5 text-left', 'transition-[background-color,color,filter] duration-300', on ? 'bg-tape text-[#2a1019]' : 'bg-sunk text-ink-2')
+        return <li key={name} className="min-w-0">{onChange ? <button type="button" aria-current={n === stage ? 'step' : undefined} title={`Set stage to ${name}`} onClick={() => onChange(n)} style={{ transitionDelay: `${on ? i * 35 : 0}ms` }} className={cx(cls, 'hover:brightness-95 focus-visible:-outline-offset-3')}>{inner}</button> : <span aria-current={n === stage ? 'step' : undefined} className={cls}>{inner}</span>}</li>
       })}
     </ol>
   )
 }
-export const HangerIcon = ({ className }: { className?: string }) => <svg viewBox="0 0 48 34" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d="M19.5 8.5a4.7 4.7 0 1 1 6.6 4.3c-1.3.6-2.1 1.5-2.1 3v1.2M24 17 5.5 27.2c-2.3 1.3-1.4 4.3 1 4.3h35c2.4 0 3.3-3 1-4.3L24 17Z" /></svg>
+/** `sway` is how far, in degrees, it swings when the pointer passes. Give the link or card around it `sway-host` to swing from anywhere on it. */
+export const HangerIcon = ({ className, sway }: { className?: string; sway?: number }) => <svg data-sway={sway} viewBox="0 0 48 34" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" className={cx(sway ? 'sway' : null, className)} aria-hidden><path d="M19.5 8.5a4.7 4.7 0 1 1 6.6 4.3c-1.3.6-2.1 1.5-2.1 3v1.2M24 17 5.5 27.2c-2.3 1.3-1.4 4.3 1 4.3h35c2.4 0 3.3-3 1-4.3L24 17Z" /></svg>
 
 export function Swatches({ palette, size = 'md', className }: { palette: Swatch[]; size?: 'sm' | 'md'; className?: string }) {
   if (!palette.length) return null
@@ -207,9 +228,9 @@ export function StudioImage({ path, alt, className, size = 'thumb', fit = 'cover
   // Links expire after a few hours, so a picture that fails gets one fresh link before we give up.
   const [attempt, setAttempt] = useState(0), [broken, setBroken] = useState<string | null>(null)
   const url = useImageUrl(path, size, attempt)
-  if (url === undefined) return <div aria-hidden className={cx('animate-pulse bg-sunk', className)} />
+  if (url === undefined) return <div aria-hidden className={cx('skeleton', className)} />
   if (!url || broken === url) return <div role="img" aria-label={alt || 'No image'} className={cx('flex items-center justify-center bg-sunk text-ink-2/60', className)}><ImageOff className="size-6" aria-hidden /></div>
-  return <img src={url} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => (attempt ? setBroken(url) : setAttempt(1))} className={cx(fit === 'cover' ? 'object-cover' : 'object-contain', className)} />
+  return <img src={url} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => (attempt ? setBroken(url) : setAttempt(1))} className={cx('fade-in', fit === 'cover' ? 'object-cover' : 'object-contain', className)} />
 }
 /** Choose, drop or paste a picture. Uploads straight away, then calls onChange with the stored path (or null when removed). */
 export function ImagePicker({ value, onChange, folder, label = 'Picture', className, onUploaded, onBusy }: { value: string | null; onChange: (path: string | null) => void; folder: string; label?: string; className?: string; onUploaded?: (u: Uploaded) => void; /** True while uploading, so a form can hold off saving. */ onBusy?: (busy: boolean) => void }) {

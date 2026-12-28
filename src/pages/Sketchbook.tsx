@@ -1,9 +1,10 @@
 import { Camera, Copy, Download, FolderInput, Heart, Pencil, PencilRuler, Plus, SearchX, Trash2 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createRow, trashRow, updateRow, useProjectMap, useRow, useRows } from '@/lib/db'
 import { ago, plural } from '@/lib/format'
 import { copyFile, loadBitmap, privateUrl, removeFiles, uploadImage } from '@/lib/images'
+import { useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Sketch, SketchFull } from '@/lib/types'
@@ -58,16 +59,18 @@ function RunJob({ job, done }: { job: Job; done: () => void }) {
   return null
 }
 
-function Sheet({ s, project, busy, onJob, onMove }: { s: Sketch; project?: string; busy: boolean; onJob: (j: Job) => void; onMove: () => void }) {
+function Sheet({ s, order, project, busy, onJob, onMove }: { s: Sketch; order: number; project?: string; busy: boolean; onJob: (j: Job) => void; onMove: () => void }) {
   const navigate = useNavigate()
   const favourite = () => void updateRow('sketches', s.id, { favourite: !s.favourite })
   return (
-    <li className={cx('group min-w-0', busy && 'animate-pulse')}>
-      <div className="relative">
-        <Link to={`/sketchbook/${s.id}`} aria-label={`Open ${s.title}`} className="block overflow-hidden rounded-xs bg-white shadow-lift ring-1 ring-line transition-shadow hover:shadow-float">
-          {s.image_path ? <StudioImage path={s.image_path} alt="" className="block min-h-24 w-full" /> : <span className="flex aspect-3/4 items-center justify-center text-[#a9a7b4]"><PencilRuler className="size-8" aria-hidden /></span>}
-        </Link>
-        <button type="button" aria-pressed={s.favourite} aria-label={`${s.favourite ? 'Remove' : 'Add'} ${s.title} ${s.favourite ? 'from' : 'to'} favourites`} title={s.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={favourite} className={cx('absolute top-1.5 right-1.5 flex size-10 items-center justify-center rounded-full bg-surface shadow-lift transition-opacity', s.favourite ? 'text-accent' : 'text-ink-2 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100')}><Heart className={cx('size-4.5', s.favourite && 'fill-current')} aria-hidden /></button>
+    <li data-flip={s.id} style={{ '--n': Math.min(order, 11) } as CSSProperties} className={cx('group min-w-0', busy && 'animate-pulse')}>
+      <div className={cx('group/page relative before:absolute before:inset-0 before:rounded-xs before:bg-white before:opacity-0 before:shadow-soft before:ring-1 before:ring-line before:transition-[opacity,rotate] before:duration-350 before:ease-out hover:before:opacity-100', order % 2 ? 'hover:before:-rotate-[1.4deg]' : 'hover:before:rotate-[1.4deg]')}>
+        <div className={cx('relative transition-[translate,rotate] duration-350 ease-out group-hover/page:-translate-y-1.5', order % 2 ? 'group-hover/page:rotate-[1.1deg]' : 'group-hover/page:-rotate-[1.1deg]')}>
+          <Link to={`/sketchbook/${s.id}`} aria-label={`Open ${s.title}`} className="block overflow-hidden rounded-xs bg-white shadow-lift ring-1 ring-line transition-shadow duration-350 group-hover/page:shadow-float">
+            {s.image_path ? <StudioImage path={s.image_path} alt="" className="block min-h-24 w-full" /> : <span className="flex aspect-3/4 items-center justify-center text-[#a9a7b4]"><PencilRuler className="size-8" aria-hidden /></span>}
+          </Link>
+          <button type="button" aria-pressed={s.favourite} aria-label={`${s.favourite ? 'Remove' : 'Add'} ${s.title} ${s.favourite ? 'from' : 'to'} favourites`} title={s.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={favourite} className={cx('absolute top-1.5 right-1.5 flex size-10 items-center justify-center rounded-full bg-surface shadow-lift transition-[opacity,scale,color] duration-200 active:scale-88', s.favourite ? 'text-accent' : 'text-ink-2 [@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100')}><Heart key={Number(s.favourite)} className={cx('size-4.5', s.favourite && 'pop-in fill-current')} aria-hidden /></button>
+        </div>
       </div>
       <div className="mt-2 flex items-start gap-1">
         <div className="min-w-0 flex-1"><h2 className="truncate font-semibold" title={s.title}>{s.title}</h2><p className="truncate text-sm text-ink-2">{project ?? s.garment_type ?? ''}{!project && !s.garment_type && ago(s.updated_at)}</p></div>
@@ -103,7 +106,10 @@ export default function Sketchbook() {
   const [query, setQuery] = useState(''), [collection, setCollection] = useState(''), [favourites, setFavourites] = useState(false)
   const [uploading, setUploading] = useState(0), [jobs, setJobs] = useState<Job[]>([]), [moving, setMoving] = useState<Sketch | null>(null), [over, setOver] = useState(false)
   const file = useRef<HTMLInputElement>(null), wall = useRef<HTMLDivElement>(null)
-  const [columns, setColumns] = useState(4)
+  const [columns, setColumns] = useState(0), [steady, setSteady] = useState(true)
+  const stagger = useStagger(!loading), glide = useGlide<HTMLDivElement>()
+  // A picture's height is only known once it loads, so places are measured afresh then and nothing glides from an old one.
+  useEffect(() => { if (!steady) setSteady(true) }, [steady])
   useNewParam((project) => navigate(`/sketchbook/new${project ? `?project=${project}` : ''}`, { replace: true }))
   useEffect(() => {
     if (!wall.current) return
@@ -119,7 +125,7 @@ export default function Sketchbook() {
   }, [rows, query, collection, favourites, projects])
   const inUse = useMemo(() => [...projects.values()].filter((p) => rows.some((s) => s.project_id === p.id)), [projects, rows])
   // Dealt out one column at a time, so the newest run along the top.
-  const deal = Array.from({ length: columns }, (_, c) => shown.filter((_, i) => i % columns === c))
+  const wide = columns || 4, deal = Array.from({ length: wide }, (_, c) => shown.filter((_, i) => i % wide === c))
 
   const addPhotos = async (files: File[]) => {
     const pictures = files.filter((f) => f.type.startsWith('image/'))
@@ -142,20 +148,20 @@ export default function Sketchbook() {
   const newButton = <LinkButton to={newHref} variant="primary" icon={Plus}>New sketch</LinkButton>
 
   return (
-    <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }} onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void addPhotos([...e.dataTransfer.files]) }} className={cx('rounded-xl', over && 'outline-3 outline-offset-8 outline-chalk outline-dashed')}>
+    <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }} onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void addPhotos([...e.dataTransfer.files]) }} className={cx('rounded-xl outline-3 outline-offset-8 outline-dashed transition-[outline-color] duration-200', over ? 'outline-chalk' : 'outline-transparent')}>
       <PageHeader title="Sketchbook" description="Draw here, or photograph what you drew on paper." actions={<>{uploadButton}{newButton}</>} />
       <input ref={file} type="file" accept="image/*" multiple aria-label="Photo of a sketch" tabIndex={-1} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void addPhotos(f) }} />
-      {rows.length > 0 && <div className="mb-6 flex flex-wrap gap-2">
+      {rows.length > 0 && <div className="enter mb-6 flex flex-wrap gap-2 [animation-delay:60ms]">
         <SearchInput label="Search sketches" value={query} onChange={setQuery} className="w-full sm:w-72" />
         <Select aria-label="Collection" value={collection} onChange={(e) => setCollection(e.target.value)} className="min-w-0 flex-1 sm:max-w-60"><option value="">All collections</option>{inUse.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}<option value="none">No collection</option></Select>
-        <Button icon={Heart} aria-pressed={favourites} onClick={() => setFavourites(!favourites)} className={cx(favourites && 'border-wine! bg-blush! text-accent!')}>Favourites</Button>
+        <Button icon={Heart} aria-pressed={favourites} onClick={() => setFavourites(!favourites)} className={cx('[&>svg]:transition-[fill,scale] [&>svg]:duration-300 [&>svg]:ease-spring', favourites ? 'border-wine! bg-blush! text-accent! [&>svg]:scale-115 [&>svg]:fill-current' : '[&>svg]:fill-transparent')}>Favourites</Button>
       </div>}
       <div ref={wall}>
         {loading ? <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">{[52, 68, 44, 60].map((h) => <Skeleton key={h} className={{ 52: 'h-52', 68: 'h-68', 44: 'h-44', 60: 'h-60' }[h]} />)}</div>
           : error ? <ErrorState message={error} retry={retry} />
           : !rows.length ? <EmptyState icon={PencilRuler} title="Your first sketch goes here" action={<>{newButton}{uploadButton}</>}>Start from a blank sheet or a figure, or add a photo of a drawing you already have.</EmptyState>
           : !shown.length ? <EmptyState icon={SearchX} title="No sketches match" action={<Button onClick={() => { setQuery(''); setCollection(''); setFavourites(false) }}>Show all sketches</Button>}>Try another word, collection or filter.</EmptyState>
-          : <><p className="sr-only" role="status">{plural(shown.length, 'sketch', 'sketches')}</p><div className="flex items-start gap-4 sm:gap-6">{deal.map((list, c) => <ul key={c} className="min-w-0 flex-1 space-y-6 sm:space-y-8">{list.map((s) => <Sheet key={s.id} s={s} project={projects.get(s.project_id ?? '')?.title} busy={jobs.some((j) => j.id === s.id)} onJob={run} onMove={() => setMoving(s)} />)}</ul>)}</div></>}
+          : <><p className="sr-only" role="status">{plural(shown.length, 'sketch', 'sketches')}</p><div ref={columns && steady ? glide : undefined} onLoadCapture={() => setSteady(false)} className="relative flex items-start gap-4 sm:gap-6">{deal.map((list, c) => <ul key={c} className={cx('min-w-0 flex-1 space-y-6 sm:space-y-8', stagger || '[&_img]:animate-none!')}>{list.map((s, i) => <Sheet key={s.id} s={s} order={i * wide + c} project={projects.get(s.project_id ?? '')?.title} busy={jobs.some((j) => j.id === s.id)} onJob={run} onMove={() => setMoving(s)} />)}</ul>)}</div></>}
       </div>
       {moving && <MoveDialog key={moving.id} s={moving} onClose={() => setMoving(null)} />}
       {jobs.map((j) => <RunJob key={j.id} job={j} done={() => setJobs((all) => all.filter((x) => x.id !== j.id))} />)}

@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import { NOTE_CATEGORIES } from '@/lib/constants'
 import { createRow, useProjectMap, useRows } from '@/lib/db'
 import { ago } from '@/lib/format'
+import { Pill, useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import type { Note } from '@/lib/types'
 import { Button, cx, EmptyState, ErrorState, LinkButton, Menu, SearchInput, Select, Skeleton } from '@/ui'
@@ -12,14 +13,14 @@ import { CollectionFilter, inCollection, type CollectionChoice } from './notes/C
 import { BLANK, noteTitle, plainText, TEMPLATES, UNTITLED, type Template } from './notes/content'
 import { NoteEditor } from './notes/NoteEditor'
 
-// Opening a note changes the address and remounts the page, so the list's filters and scroll live outside it.
+// The list's filters and scroll live outside the page, so they are as she left them when she comes back to it.
 const useList = create<{ search: string; category: string; collection: CollectionChoice; scroll: number }>(() => ({ search: '', category: '', collection: 'all', scroll: 0 }))
 const CLEAR = { search: '', category: '', collection: 'all' } as const
 
 function NoteLink({ note, current, collection }: { note: Note; current: boolean; collection?: string }) {
   return (
-    <Link to={`/notes/${note.id}`} state={{ fromList: true }} aria-current={current ? 'page' : undefined} className={cx('block rounded-lg px-3 py-3 transition-colors', current ? 'bg-blush' : 'hover:bg-sunk/70')}>
-      <span className="flex items-start gap-2"><span className="min-w-0 flex-1 truncate font-semibold">{noteTitle(note)}</span>{note.pinned && <><Pin className="mt-1 size-3.5 shrink-0 fill-current text-accent" aria-hidden /><span className="sr-only">Pinned</span></>}<span className="shrink-0 text-sm text-ink-2">{ago(note.updated_at)}</span></span>
+    <Link to={`/notes/${note.id}`} state={{ fromList: true }} aria-current={current ? 'page' : undefined} className={cx('block rounded-xl px-3 py-3 transition-colors duration-200', !current && 'hover:bg-sunk/70')}>
+      <span className="flex items-start gap-2"><span className="min-w-0 flex-1 truncate font-semibold">{noteTitle(note)}</span>{note.pinned && <><Pin className="pop-in mt-1 size-3.5 shrink-0 fill-current text-accent" aria-hidden /><span className="sr-only">Pinned</span></>}<span className="shrink-0 text-sm text-ink-2">{ago(note.updated_at)}</span></span>
       <span className="mt-0.5 line-clamp-2 text-sm break-words text-ink-2">{note.body.slice(0, 200) || 'Nothing written yet'}</span>
       <span className="mt-1.5 flex justify-between gap-3 text-xs font-medium"><span className="truncate">{note.category ?? 'General'}</span>{collection && <span className="truncate text-accent">{collection}</span>}</span>
     </Link>
@@ -34,7 +35,7 @@ export default function Notes() {
   const projects = useProjectMap()
   const { search, category, collection } = useList()
   const [wanted, setWanted] = useState<{ project: string | null } | null>(null), [busy, setBusy] = useState(false)
-  const scroller = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null), glide = useGlide<HTMLDivElement>(), first = useStagger(!loading)
   const note = id ? rows.find((n) => n.id === id) : undefined
   useTitle(note ? noteTitle(note) : 'Notes')
 
@@ -67,7 +68,7 @@ export default function Notes() {
 
   return (
     <div className="grid items-start gap-6 print:block lg:grid-cols-[19rem_minmax(0,1fr)]">
-      <section aria-label="All notes" className={cx('no-print min-w-0 lg:sticky lg:top-22 lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col', id && 'hidden')}>
+      <section aria-label="All notes" className={cx('no-print min-w-0 max-lg:[animation:enter_0.4s_var(--ease-out)_backwards] lg:sticky lg:top-22 lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col', id && 'hidden')}>
         <div className="flex items-center justify-between gap-3">
           <h1 className="font-display text-3xl leading-tight font-bold sm:text-4xl lg:text-3xl">Notes</h1>
           <div className="flex gap-2"><Button variant="primary" icon={Plus} busy={busy} onClick={() => void add()}>New note</Button>
@@ -83,16 +84,16 @@ export default function Notes() {
             : error && !rows.length ? <ErrorState message={error} retry={retry} />
             : !rows.length ? <EmptyState icon={NotebookPen} title="No notes yet" action={<Button variant="primary" onClick={() => void add()}>Write the first note</Button>}>Keep fittings, class notes and research here.</EmptyState>
             : !shown.length ? <EmptyState icon={SearchX} title="No notes match" action={filtered && <Button onClick={() => useList.setState(CLEAR)}>Clear filters</Button>}>Try another word, or look in every collection.</EmptyState>
-            : <ul className="space-y-1">{shown.map((n) => <li key={n.id}><NoteLink note={n} current={n.id === id} collection={projects.get(n.project_id ?? '')?.title} /></li>)}</ul>}
+            : <div ref={glide} className="relative isolate"><Pill on="[aria-current=page]" className="-z-1 rounded-xl bg-blush" /><ul className={cx('space-y-1', first)}>{shown.map((n) => <li key={n.id} data-flip={n.id}><NoteLink note={n} current={n.id === id} collection={projects.get(n.project_id ?? '')?.title} /></li>)}</ul></div>}
         </div>
       </section>
       <div className={cx('min-w-0', !id && 'hidden lg:block')}>
         {note ? <NoteEditor key={note.id} note={note} />
           : id && loading ? <Skeleton className="h-[70dvh]" />
           : id && error ? <ErrorState message={error} retry={retry} />
-          : id ? <EmptyState icon={NotebookPen} title="This note isn’t here" action={<><LinkButton to="/notes">See all notes</LinkButton><LinkButton to="/settings">Look in the trash</LinkButton></>}>It may have been moved to the trash.</EmptyState>
-          : <div className="marking-paper rounded-xl border border-line px-8 py-12"><h2 className="font-display text-2xl font-bold">Pick a note, or start one from a template</h2>
-              <ul className="mt-6 grid gap-3 xl:grid-cols-2">{[BLANK, ...TEMPLATES].map((t) => <li key={t.id}><button type="button" disabled={busy} onClick={() => void add(t)} className="flex h-full min-h-18 w-full flex-col items-start rounded-lg border border-line bg-surface px-4 py-3 text-left transition-colors hover:border-line-strong"><span className="font-semibold">{t.label}</span><span className="text-sm text-ink-2">{t.hint}</span></button></li>)}</ul></div>}
+          : id ? <div className="[animation:fade_0.3s_ease-out_0.25s_backwards]" /* a note being moved to the trash passes through here on its way out */><EmptyState icon={NotebookPen} title="This note isn’t here" action={<><LinkButton to="/notes">See all notes</LinkButton><LinkButton to="/settings">Look in the trash</LinkButton></>}>It may have been moved to the trash.</EmptyState></div>
+          : <div className="marking-paper enter rounded-2xl border border-line px-8 py-12"><h2 className="font-display text-2xl font-bold">Pick a note, or start one from a template</h2>
+              <ul className="stagger mt-6 grid gap-3 xl:grid-cols-2">{[BLANK, ...TEMPLATES].map((t) => <li key={t.id}><button type="button" disabled={busy} onClick={() => void add(t)} className="lift flex h-full min-h-18 w-full flex-col items-start rounded-xl border border-line bg-surface px-4 py-3 text-left shadow-soft hover:border-line-strong"><span className="font-semibold">{t.label}</span><span className="text-sm text-ink-2">{t.hint}</span></button></li>)}</ul></div>}
       </div>
     </div>
   )

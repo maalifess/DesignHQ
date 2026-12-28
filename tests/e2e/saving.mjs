@@ -4,7 +4,7 @@ import { LOCAL_USER } from '../../scripts/local/seed.mjs'
 import { APP } from './kit.mjs'
 // Saves that fail or arrive late must never replace newer work or delete something that was brought back.
 export default async function (open) {
-  const sb = createClient(`http://127.0.0.1:${APP.split(':').pop().replace('51', '543')}`, 'local', { auth: { persistSession: false, autoRefreshToken: false } })
+  const sb = createClient(`http://127.0.0.1:${Number(APP.split(':').pop()) + 49200}`, 'local', { auth: { persistSession: false, autoRefreshToken: false } })
   assert.ifError((await sb.auth.signInWithPassword(LOCAL_USER)).error)
   const tag = Date.now().toString(36), add = async (t, v) => { const { data, error } = await sb.from(t).insert(v).select().single(); assert.ifError(error); return data }
   const note = await add('notes', { title: `Slow ${tag}`, body: 'start' }), pattern = await add('patterns', { title: `Slow ${tag}`, pattern_no: `S-${tag}` }), binned = await add('notes', { title: `Binned ${tag}`, body: '', deleted_at: new Date().toISOString() })

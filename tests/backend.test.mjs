@@ -43,11 +43,11 @@ describe('claiming the studio', () => {
   it('needs the right code, works once, and cannot be taken over', async () => {
     expect((await anon.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).error).toBeTruthy()
     expect((await stranger.rpc('claim_studio', { setup_code: 'guess' })).error.message).toMatch(/not right/)
-    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: false, is_owner: false })
+    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: false, is_owner: false, offered: false, offered_to: null, welcome: false })
     expect((await owner.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).data).toBe(true)
     expect((await stranger.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).error.message).toMatch(/already has an owner/)
-    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true })
-    expect((await stranger.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: false })
+    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true, offered: false, offered_to: null, welcome: true })
+    expect((await stranger.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: false, offered: false, offered_to: null, welcome: false })
   })
 })
 
@@ -70,8 +70,7 @@ describe('existing data survives the upgrade', () => {
     await expect(be.asRole('11111111-1111-4111-8111-111111111111', (tx) => tx.query('select * from archive.fabrics'))).rejects.toThrow(/permission denied/)
   })
   it('can be run a second time without harm', async () => {
-    const sql = readFileSync(new URL('../supabase/migrations/20261228000001_studio_backend.sql', import.meta.url), 'utf8')
-    await be.db.exec(sql)
+    for (const f of ['20261228000001_studio_backend', '20261229000001_welcome_and_handover']) await be.db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
     expect((await owner.from('notes').select('*')).data).toHaveLength(3)
   })
 })
@@ -122,5 +121,71 @@ describe('public portfolio', () => {
     const { data } = await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })
     expect(data.pieces.map((x) => x.title)).toEqual(['Shown'])
     expect(JSON.stringify(data)).not.toMatch(/ariba@example/)
+  })
+})
+
+describe('welcome', () => {
+  it('is asked for until it has been done, and keeps the answers', async () => {
+    const { data: { user } } = await owner.auth.getUser()
+    expect((await owner.rpc('studio_status')).data.welcome).toBe(true)
+    expect((await owner.from('profiles').update({ about: 'nonsense' }).eq('id', user.id)).error).toBeTruthy()
+    await owner.from('profiles').update({ about: { makes: ['Dress'] }, onboarded_at: new Date().toISOString() }).eq('id', user.id)
+    expect((await owner.rpc('studio_status')).data.welcome).toBe(false)
+    expect((await owner.from('profiles').select('*').eq('id', user.id).single()).data.about).toEqual({ makes: ['Dress'] })
+  })
+})
+
+// Last, because the owner changes here.
+describe('giving the studio to another account', () => {
+  it('can only be started by the owner', async () => {
+    expect((await anon.rpc('offer_studio', { to_email: 'x@example.test' })).error).toBeTruthy()
+    expect((await stranger.rpc('offer_studio', { to_email: 'stranger@example.test' })).error.message).toMatch(/Only the owner/)
+    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
+    expect((await anon.rpc('accept_studio')).error).toBeTruthy()
+    expect((await owner.rpc('offer_studio', { to_email: 'not-an-email' })).error.message).toMatch(/full email/)
+    expect((await owner.rpc('offer_studio', { to_email: ' Ariba@example.test ' })).error.message).toMatch(/using now/)
+  })
+  it('is only visible to the owner and the right person, and can be taken back', async () => {
+    expect((await owner.rpc('offer_studio', { to_email: ' Stranger@Example.test ' })).data).toBe('stranger@example.test')
+    expect((await owner.rpc('studio_status')).data).toMatchObject({ is_owner: true, offered: false, offered_to: 'stranger@example.test' })
+    expect((await stranger.rpc('studio_status')).data).toMatchObject({ is_owner: false, offered: true, offered_to: null })
+    expect((await anon.rpc('studio_status')).data).toMatchObject({ offered: false, offered_to: null })
+    const other = client(); await other.auth.signUp({ email: 'other@example.test', password: 'pw-other' })
+    expect((await other.rpc('studio_status')).data.offered).toBe(false)
+    expect((await other.rpc('accept_studio')).error.message).toMatch(/not been offered/)
+    expect((await owner.rpc('offer_studio', { to_email: null })).data).toBeNull()
+    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
+    expect((await stranger.from('projects').select('*')).data).toEqual([])
+  })
+  it('needs a confirmed email address', async () => {
+    await owner.rpc('offer_studio', { to_email: 'stranger@example.test' })
+    await be.db.query("update auth.users set email_confirmed_at = null where email = 'stranger@example.test'")
+    expect((await stranger.rpc('studio_status')).data.offered).toBe(false)
+    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
+    await be.db.query("update auth.users set email_confirmed_at = now() where email = 'stranger@example.test'")
+  })
+  it('moves everything across, once, and locks the old owner out', async () => {
+    const before = (await owner.from('projects').select('*')).data.length
+    expect((await stranger.rpc('accept_studio')).data).toBe(true)
+    expect((await stranger.from('projects').select('*')).data).toHaveLength(before)
+    expect((await owner.from('projects').select('*')).data).toEqual([])
+    expect((await owner.from('projects').insert({ title: 'hack' })).error).toBeTruthy()
+    expect((await owner.rpc('accept_studio')).error.message).toMatch(/not been offered/)
+    expect((await stranger.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true, offered: false, offered_to: null, welcome: true })
+    expect((await stranger.storage.from('studio').createSignedUrls(['a/one.png'], 60)).data[0].signedUrl).toBeTruthy()
+    // Names, notes about herself and welcome answers stay with the person they are about.
+    const { data: { user: now } } = await stranger.auth.getUser()
+    expect((await stranger.from('profiles').select('id')).data).toEqual([{ id: now.id }])
+    // The public page stays up at the same address.
+    expect((await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })).data.pieces.map((x) => x.title)).toEqual(['Shown'])
+    expect((await be.db.query('select count(*)::int n from private.studio_owner')).rows[0].n).toBe(1)
+  })
+  it('is not on offer while the studio has no owner', async () => {
+    await stranger.rpc('offer_studio', { to_email: 'ariba@example.test' })
+    expect((await owner.rpc('studio_status')).data.offered).toBe(true)
+    const { rows: [{ user_id }] } = await be.db.query('delete from private.studio_owner returning user_id')
+    expect((await owner.rpc('studio_status')).data).toMatchObject({ claimed: false, offered: false })
+    await be.db.query('insert into private.studio_owner (user_id) values ($1)', [user_id])
+    expect((await owner.rpc('studio_status')).data).toMatchObject({ claimed: true, offered: true })
   })
 })

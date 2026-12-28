@@ -8,6 +8,7 @@ import { removeFiles } from '@/lib/images'
 import { toast } from '@/lib/toast'
 import type { Material, MaterialKind, MaterialStatus, Project } from '@/lib/types'
 import { Button, cx, Dialog, ErrorState, Field, ImagePicker, Input, LinkButton, Menu, Panel, Select, Skeleton, StudioImage, Textarea, confirm } from '@/ui'
+import { GlideList, letLeave, useTally } from './moving'
 import { cost, ofProject, readNumber } from './shared'
 
 const ORDER: MaterialStatus[] = ['to_buy', 'ordered', 'in_hand']
@@ -26,18 +27,18 @@ export function MaterialsTab({ project }: { project: Project }) {
       <Budget project={project} materials={mine} currency={currency} />
       <Panel title="Materials" action={<LinkButton size="sm" variant="ghost" to="/materials">See the whole shopping list</LinkButton>}>
         <QuickAdd project={project} currency={currency} />
-        {!mine.length ? <p className="py-3 text-ink-2">Nothing here yet. Add the cloth, trims and notions this collection needs, with prices, to see how the budget holds up.</p> : (
-          <ul className="mt-2 divide-y divide-line">{mine.map((m) => (
-            <li key={m.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[1fr_9rem_8rem_2.5rem]">
+        {!mine.length ? <p className="fade-in py-3 text-ink-2">Nothing here yet. Add the cloth, trims and notions this collection needs, with prices, to see how the budget holds up.</p> : (
+          <GlideList className="mt-2 divide-y divide-line">{mine.map((m) => (
+            <li key={m.id} data-flip={m.id} className="grid bg-surface grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-2.5 sm:grid-cols-[1fr_9rem_8rem_2.5rem]">
               <div className="flex min-w-0 items-center gap-3">
                 {m.image_path && <StudioImage path={m.image_path} alt="" className="size-11 shrink-0 rounded-md" />}
                 <div className="min-w-0"><p className="font-semibold break-words">{m.name}</p><p className="text-sm break-words text-ink-2">{MATERIAL_KIND[m.kind]}, {num(Number(m.quantity) || 0)} {m.unit} at {money(Number(m.unit_cost) || 0, currency)}{m.supplier && ` from ${m.supplier}`}</p></div>
               </div>
               <span className="max-w-36 truncate text-right font-semibold tabular-nums sm:order-2" title={money(cost(m), currency)}>{money(cost(m), currency)}</span>
               <Select aria-label={`Status of ${m.name}`} value={m.status} onChange={(e) => void updateRow('materials', m.id, { status: e.target.value as MaterialStatus })} className="max-w-40 sm:order-1">{statuses}</Select>
-              <Menu className="justify-self-end sm:order-3" label={`Options for ${m.name}`} items={[{ label: 'Edit material', icon: Pencil, onSelect: () => setEditing(m) }, /^https?:\/\//i.test(m.url ?? '') && { label: 'Open shop page', icon: ExternalLink, onSelect: () => window.open(m.url!, '_blank', 'noopener') }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trashRow('materials', m.id, m.name) }]} />
+              <Menu className="justify-self-end sm:order-3" label={`Options for ${m.name}`} items={[{ label: 'Edit material', icon: Pencil, onSelect: () => setEditing(m) }, /^https?:\/\//i.test(m.url ?? '') && { label: 'Open shop page', icon: ExternalLink, onSelect: () => window.open(m.url!, '_blank', 'noopener') }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => { letLeave(m.id); void trashRow('materials', m.id, m.name) } }]} />
             </li>
-          ))}</ul>
+          ))}</GlideList>
         )}
       </Panel>
       {editing && <MaterialDialog material={editing} currency={currency} onClose={() => setEditing(null)} />}
@@ -51,21 +52,21 @@ function Budget({ project, materials, currency }: { project: Project; materials:
   const toBuy = exact(materials.filter((m) => m.status === 'to_buy').reduce((s, m) => s + cost(m), 0))
   const bought = exact(materials.filter((m) => m.status !== 'to_buy').reduce((s, m) => s + cost(m), 0))
   const total = exact(toBuy + bought), budget = project.budget === null ? null : Number(project.budget)
-  const over = budget !== null && total > budget
+  const over = budget !== null && total > budget, shown = useTally(Math.round(total * 100)) / 100
   const scale = Math.max(total, budget ?? 0) || 1
   const pct = (n: number) => `${(n / scale) * 100}%`
   const cash = (n: number) => money(n, currency)
   return (
     <Panel>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0"><p className="text-ink-2">Total for materials</p><p className="font-display text-3xl font-bold break-words tabular-nums sm:text-4xl">{cash(total)}</p></div>
+        <div className="min-w-0"><p className="text-ink-2">Total for materials</p><p className="font-display text-3xl font-bold break-words tabular-nums sm:text-4xl">{cash(shown)}</p></div>
         <BudgetField project={project} currency={currency} />
       </div>
-      {(total > 0 || budget !== null) && <div aria-hidden className="relative mt-5 flex h-4 overflow-hidden rounded-sm bg-sunk"><span className="h-full bg-wine" style={{ width: pct(bought) }} /><span className="h-full" style={{ width: pct(toBuy), background: 'repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--blush) 2px 7px)' }} />{over && <span className="absolute inset-y-0 border-l-3 border-tape" style={{ left: pct(budget) }} />}</div>}
+      {(total > 0 || budget !== null) && <div aria-hidden className="relative mt-5 h-4 overflow-hidden rounded-sm bg-sunk shadow-[inset_0_1px_2px_rgb(var(--shade)/0.12)]"><span className="tape-in flex h-full"><span className="h-full bg-wine transition-[width] duration-700 ease-out" style={{ width: pct(bought) }} /><span className="h-full transition-[width] duration-700 ease-out" style={{ width: pct(toBuy), background: 'repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--blush) 2px 7px)' }} /></span>{over && <span className="fade-in absolute inset-y-0 border-l-3 border-tape transition-[left] duration-700 ease-out" style={{ left: pct(budget) }} />}</div>}
       <dl className="mt-3 flex flex-wrap gap-x-7 gap-y-2">
         <div className="flex items-center gap-2"><span aria-hidden className="size-3 rounded-xs bg-wine" /><dt className="text-ink-2">Bought or ordered</dt><dd className="font-semibold tabular-nums">{cash(bought)}</dd></div>
         <div className="flex items-center gap-2"><span aria-hidden className="size-3 rounded-xs" style={{ background: 'repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--blush) 2px 5px)' }} /><dt className="text-ink-2">Still to buy</dt><dd className="font-semibold tabular-nums">{cash(toBuy)}</dd></div>
-        {budget !== null && <div className={cx('rounded-full px-3 font-semibold', over ? 'bg-bad-soft text-bad' : 'bg-good-soft text-good')}><dt className="sr-only">Against the budget</dt><dd className="tabular-nums">{over ? `${cash(total - budget)} over budget` : total === budget ? 'Exactly on budget' : `${cash(budget - total)} left in the budget`}</dd></div>}
+        {budget !== null && <div key={String(over)} className={cx('pop-in rounded-full px-3 font-semibold', over ? 'bg-bad-soft text-bad' : 'bg-good-soft text-good')}><dt className="sr-only">Against the budget</dt><dd className="tabular-nums">{over ? `${cash(total - budget)} over budget` : total === budget ? 'Exactly on budget' : `${cash(budget - total)} left in the budget`}</dd></div>}
       </dl>
     </Panel>
   )
@@ -109,7 +110,7 @@ function QuickAdd({ project, currency }: { project: Project; currency: string })
         <Field label={`Price each (${currency})`} className="col-span-3 sm:col-span-1"><Input inputMode="decimal" value={v.unit_cost} onChange={(e) => setV({ ...v, unit_cost: e.target.value })} placeholder="0" /></Field>
         <Button type="submit" icon={Plus} busy={busy} className="col-span-6 sm:col-span-1">Add material</Button>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
+      {error && <p role="alert" className="enter mt-2 text-sm text-bad">{error}</p>}
     </form>
   )
 }
@@ -139,7 +140,7 @@ function MaterialDialog({ material: m, currency, onClose }: { material: Material
   return (
     <Dialog open onClose={() => void close()} title="Edit material" onSubmit={() => void save()} footer={<><Button onClick={() => void close()}>Cancel</Button><Button type="submit" variant="primary" busy={busy} disabled={uploading}>Save material</Button></>}>
       <div className="space-y-4">
-        {error && <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 font-medium text-bad">{error}</p>}
+        {error && <p role="alert" className="enter rounded-md bg-bad-soft px-3 py-2 font-medium text-bad">{error}</p>}
         <Field label="Material"><Input {...text('name')} /></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Kind"><Select value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as MaterialKind })}>{kinds}</Select></Field><Field label="Status"><Select value={v.status} onChange={(e) => setV({ ...v, status: e.target.value as MaterialStatus })}>{statuses}</Select></Field></div>
         <div className="grid grid-cols-3 gap-3"><Field label="Amount"><Input inputMode="decimal" {...text('quantity')} /></Field><Field label="Unit"><Input {...text('unit')} /></Field><Field label={`Price (${currency})`}><Input inputMode="decimal" {...text('unit_cost')} /></Field></div>

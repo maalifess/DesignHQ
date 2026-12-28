@@ -1,13 +1,15 @@
 import { useEditorState, type Editor } from '@tiptap/react'
 import { Bold, ExternalLink, Heading1, Heading2, Heading3, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, Redo2, Strikethrough, Table2, Underline, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Dialog, Field, IconButton, Input, type Icon } from '@/ui'
+import { Button, cx, Dialog, Field, IconButton, Input, type Icon } from '@/ui'
 import { linkHref } from './content'
 
 interface Tool { label: string; icon: Icon; run: () => void; active?: boolean; disabled?: boolean }
 const Divider = () => <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 self-center bg-line" />
 const keep = (e: { preventDefault(): void }) => e.preventDefault() // keeps the text selection while pressing a button
-const Tools = ({ tools }: { tools: Tool[] }) => tools.map((t) => <IconButton key={t.label} icon={t.icon} label={t.label} active={t.active} disabled={t.disabled} onMouseDown={keep} onClick={t.run} />)
+// The highlight of a pressed tool spreads out from its middle.
+const PRESS = 'relative isolate before:absolute before:inset-0.5 before:-z-1 before:rounded-md before:transition-[scale,opacity] before:duration-300 before:ease-spring'
+const Tools = ({ tools }: { tools: Tool[] }) => tools.map((t) => <IconButton key={t.label} icon={t.icon} label={t.label} active={t.active} disabled={t.disabled} className={cx(PRESS, t.active ? 'bg-transparent! before:bg-wine' : 'before:scale-50 before:bg-wine before:opacity-0')} onMouseDown={keep} onClick={t.run} />)
 
 export function Toolbar({ editor }: { editor: Editor }) {
   const [linking, setLinking] = useState(false)
@@ -46,9 +48,9 @@ export function Toolbar({ editor }: { editor: Editor }) {
           { label: 'Insert table', icon: Table2, disabled: on.table, run: () => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
         ]} />
       </div>
-      {on.table && <div role="toolbar" aria-label="Table" className="flex gap-1 overflow-x-auto border-t border-line px-2 py-1">
+      <div className={cx('grid transition-[grid-template-rows,visibility] duration-300 ease-out', on.table ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr]')}><div className="min-h-0 overflow-hidden"><div role="toolbar" aria-label="Table" className="flex gap-1 overflow-x-auto border-t border-line px-2 py-1">
         {([['Add row', () => c().addRowAfter().run()], ['Add column', () => c().addColumnAfter().run()], ['Delete row', () => c().deleteRow().run()], ['Delete column', () => c().deleteColumn().run()], ['Delete table', () => c().deleteTable().run()]] as const).map(([label, run]) => <Button key={label} size="sm" variant="ghost" onMouseDown={keep} onClick={run}>{label}</Button>)}
-      </div>}
+      </div></div></div>
       {linking && <LinkDialog editor={editor} onClose={() => setLinking(false)} />}
     </div>
   )

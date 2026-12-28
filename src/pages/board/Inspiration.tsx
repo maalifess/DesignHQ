@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, LayoutDashboard, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { createRow, trashRow, updateRow, useRow, useRows } from '@/lib/db'
 import { plural } from '@/lib/format'
 import { copyFile, removeFiles, uploadImage } from '@/lib/images'
+import { Pill, useGlide, useStagger } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { BoardItem, Inspiration } from '@/lib/types'
@@ -60,11 +61,11 @@ export function InspirationWall({ switcher }: { switcher: ReactNode }) {
   const current = shown.find((r) => r.id === viewing) ?? rows.find((r) => r.id === viewing)
   const button = <Button variant="primary" icon={ImagePlus} busy={Boolean(adding)} onClick={() => input.current?.click()}>{adding ? `Adding ${Math.min(adding.done + 1, adding.of)} of ${adding.of}` : 'Add pictures'}</Button>
   return (
-    <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]) }} className={cx('min-h-[60dvh] rounded-xl', over && 'outline-2 outline-offset-8 outline-chalk outline-dashed')}>
+    <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void take([...e.dataTransfer.files]) }} className={cx('min-h-[60dvh] rounded-xl outline-2 outline-offset-8 outline-dashed transition-[outline-color] duration-200', over ? 'outline-chalk' : 'outline-transparent')}>
       <PageHeader title="Inspiration" description="Pictures worth keeping. Choose several, or drop or paste them anywhere on this page." actions={button} />
       <input ref={input} type="file" accept="image/*" multiple tabIndex={-1} aria-label="Pictures to save" className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void take(f) }} />
       <div className="mb-4 flex flex-wrap items-center gap-3">{switcher}{rows.length > 0 && <><SearchInput value={q} onChange={setQ} label="Search inspiration" className="min-w-44 flex-1 sm:max-w-64" />{tags.length > 0 && <Select aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)} className="w-full sm:w-44"><option value="">All tags</option>{tags.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}</Select>}</>}</div>
-      {rows.length > 0 && <div role="group" aria-label="Colour" className="mb-6 flex flex-wrap items-center gap-1">{FAMILIES.filter((f) => families.has(f.id)).map((f) => <button key={f.id} type="button" aria-pressed={family === f.id} onClick={() => setFamily(family === f.id ? null : f.id)} className={cx('flex min-h-10 items-center gap-2 rounded-full px-2.5 text-sm font-medium', family === f.id ? 'bg-wine text-on-wine' : 'text-ink-2 hover:bg-sunk hover:text-ink')}><span aria-hidden className="size-4.5 rounded-full border border-ink/20" style={{ background: f.hex }} />{f.label}</button>)}</div>}
+      {rows.length > 0 && <div role="group" aria-label="Colour" className="enter relative isolate mb-6 flex flex-wrap items-center gap-1"><Pill on="[aria-pressed=true]" className="btn-wine -z-1 rounded-full bg-wine" />{FAMILIES.filter((f) => families.has(f.id)).map((f) => <button key={f.id} type="button" aria-pressed={family === f.id} onClick={() => setFamily(family === f.id ? null : f.id)} className={cx('group flex min-h-10 items-center gap-2 rounded-full px-2.5 text-sm font-medium transition-colors duration-200', family === f.id ? 'text-on-wine' : 'text-ink-2 hover:bg-sunk hover:text-ink')}><span aria-hidden className="size-4.5 rounded-full border border-ink/20 transition-[scale] duration-300 ease-spring group-hover:scale-118 group-aria-pressed:scale-118" style={{ background: f.hex }} />{f.label}</button>)}</div>}
       {loading ? <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{[3, 4, 3, 5].map((h, i) => <Skeleton key={i} className={h === 3 ? 'h-52' : h === 4 ? 'h-72' : 'h-64'} />)}</div> : error ? <ErrorState message={error} retry={retry} />
         : !rows.length ? <EmptyState icon={ImagePlus} title="Save the first picture you love" action={button}>A photo from the street, a painting, a fold of cloth. Their colours are picked out for you.</EmptyState>
           : !shown.length ? <EmptyState icon={ImagePlus} title="No pictures match" action={<Button onClick={() => { setQ(''); setTag(''); setFamily(null) }}>Show everything</Button>} />
@@ -78,29 +79,31 @@ export function InspirationWall({ switcher }: { switcher: ReactNode }) {
 
 /** Columns filled shortest first, so newest pictures stay near the top. */
 function Wall({ rows, onOpen, onEdit, onPlace, onBin }: { rows: Inspiration[]; onOpen: (id: string) => void; onEdit: (r: Inspiration) => void; onPlace: (r: Inspiration) => void; onBin: (r: Inspiration) => void }) {
-  const box = useRef<HTMLDivElement>(null), [count, setCount] = useState(2)
+  const box = useRef<HTMLDivElement>(null), [count, setCount] = useState(0)
+  const stagger = useStagger(), glide = useGlide<HTMLDivElement>()
   useLayoutEffect(() => { const el = box.current!, set = () => setCount(clamp(Math.floor((el.clientWidth + 16) / 250), 2, 6)); set(); const o = new ResizeObserver(set); o.observe(el); return () => o.disconnect() }, [])
   const columns = useMemo(() => {
-    const cols = Array.from({ length: count }, () => ({ tall: 0, rows: [] as Inspiration[] }))
-    for (const r of rows) { const c = cols.reduce((a, b) => (b.tall < a.tall - 0.01 ? b : a)); c.rows.push(r); c.tall += 1 / shape(r) + 0.3 }
+    const cols = Array.from({ length: count || 2 }, () => ({ tall: 0, rows: [] as { r: Inspiration; n: number }[] }))
+    for (const [n, r] of rows.entries()) { const c = cols.reduce((a, b) => (b.tall < a.tall - 0.01 ? b : a)); c.rows.push({ r, n }); c.tall += 1 / shape(r) + 0.3 }
     return cols
   }, [rows, count])
   return (
-    <div ref={box} className="flex items-start gap-3 sm:gap-4">{columns.map((c, n) => <ul key={n} className="min-w-0 flex-1 space-y-5">{c.rows.map((r) => { const link = webLink(r.source_url); return (
-      <li key={r.id} className="min-w-0">
-        <button type="button" aria-label={`Open ${nameOf(r)}`} onClick={() => onOpen(r.id)} className="block w-full overflow-hidden rounded-lg bg-sunk transition-shadow hover:shadow-lift" style={{ aspectRatio: shape(r) }}><StudioImage path={r.image_path} alt="" className="size-full" /></button>
+    <div ref={box}><div ref={count ? glide : undefined} className="relative flex items-start gap-3 sm:gap-4">{columns.map((c, k) => <ul key={k} className={cx('min-w-0 flex-1 space-y-5', stagger || '[&_img]:animate-none!')}>{c.rows.map(({ r, n }) => { const link = webLink(r.source_url); return (
+      <li key={r.id} data-flip={r.id} style={{ '--n': Math.min(n, 11) } as CSSProperties} className="min-w-0">
+        <button type="button" aria-label={`Open ${nameOf(r)}`} onClick={() => onOpen(r.id)} className="lift group block w-full overflow-hidden rounded-xl bg-sunk" style={{ aspectRatio: shape(r) }}><StudioImage path={r.image_path} alt="" className="size-full transition-[scale] duration-500 ease-out group-hover:scale-103" /></button>
         <div className="mt-1.5 flex items-start gap-1"><div className="min-w-0 flex-1 pt-1">
           {r.title && <p className="truncate font-semibold">{r.title}</p>}
           <Swatches palette={r.palette.slice(0, 6)} size="sm" className="my-1" />
           {r.tags.length > 0 && <p className="line-clamp-2 text-sm break-words text-ink-2">{r.tags.join(', ')}</p>}
           {link && <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 max-w-full items-center gap-1 text-sm text-chalk hover:underline"><ExternalLink className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{new URL(link).hostname.replace(/^www\./, '')}</span></a>}
         </div><Menu label={`Options for ${nameOf(r)}`} items={[{ label: 'Add to board', icon: LayoutDashboard, onSelect: () => onPlace(r) }, { label: 'Edit details', icon: Pencil, onSelect: () => onEdit(r) }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => onBin(r) }]} /></div>
-      </li>) })}</ul>)}</div>
+      </li>) })}</ul>)}</div></div>
   )
 }
 
 function Viewer({ row, at, total, step, onClose, onEdit, onPlace, onBin, onTag }: { row: Inspiration; at: number; total: number; step: (d: 1 | -1) => void; onClose: () => void; onEdit: () => void; onPlace: () => void; onBin: () => void; onTag: (t: string) => void }) {
-  const go = useRef(step); go.current = step
+  const [way, setWay] = useState(0) // the picture comes in from the side she is moving towards
+  const go = useRef(step); go.current = (d) => { setWay(d); step(d) }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || document.querySelectorAll('dialog[open]').length !== 1) return
@@ -111,10 +114,10 @@ function Viewer({ row, at, total, step, onClose, onEdit, onPlace, onBin, onTag }
   const link = webLink(row.source_url)
   return (
     <Dialog open onClose={onClose} title={nameOf(row)} size="xl" footer={<><Button variant="ghost" icon={Trash2} onClick={onBin}>Move to trash</Button><Button icon={Pencil} onClick={onEdit}>Edit details</Button><Button variant="primary" icon={LayoutDashboard} onClick={onPlace}>Add to board</Button></>}>
-      <div className="relative"><StudioImage key={row.id} path={row.image_path} alt={nameOf(row)} size="full" fit="contain" className="h-[min(62dvh,48rem)] w-full rounded-lg bg-sunk" />
-        {total > 1 && at >= 0 && <><IconButton variant="secondary" icon={ChevronLeft} label="Previous picture" disabled={at <= 0} onClick={() => step(-1)} className="absolute top-1/2 left-2 -translate-y-1/2" /><IconButton variant="secondary" icon={ChevronRight} label="Next picture" disabled={at >= total - 1} onClick={() => step(1)} className="absolute top-1/2 right-2 -translate-y-1/2" /></>}</div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"><Swatches palette={row.palette} />
-        {row.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{row.tags.map((t) => <button key={t} type="button" title={`Show everything tagged ${t}`} onClick={() => onTag(t)} className="min-h-8"><Chip>{t}</Chip></button>)}</div>}
+      <div className="relative overflow-hidden rounded-xl bg-sunk"><div key={row.id} style={{ '--from': `${way * 64}px` } as CSSProperties} className="transition-[translate,opacity] duration-350 ease-out starting:translate-x-(--from) starting:opacity-0"><StudioImage path={row.image_path} alt={nameOf(row)} size="full" fit="contain" className="h-[min(62dvh,48rem)] w-full" /></div>
+        {total > 1 && at >= 0 && <><IconButton variant="secondary" icon={ChevronLeft} label="Previous picture" disabled={at <= 0} onClick={() => go.current(-1)} className="absolute top-1/2 left-2 -translate-y-1/2" /><IconButton variant="secondary" icon={ChevronRight} label="Next picture" disabled={at >= total - 1} onClick={() => go.current(1)} className="absolute top-1/2 right-2 -translate-y-1/2" /></>}</div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"><Swatches key={row.id} palette={row.palette} className="stagger" />
+        {row.tags.length > 0 && <div className="flex flex-wrap gap-1.5">{row.tags.map((t) => <button key={t} type="button" title={`Show everything tagged ${t}`} onClick={() => onTag(t)} className="min-h-8 rounded-full transition-[scale,filter] duration-200 hover:brightness-95 active:scale-95"><Chip>{t}</Chip></button>)}</div>}
         {link && <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 max-w-full min-w-0 items-center gap-1.5 text-chalk underline"><ExternalLink className="size-4 shrink-0" aria-hidden /><span className="truncate">{link.replace(/^https?:\/\/(www\.)?/, '')}</span></a>}
         {total > 1 && at >= 0 && <span className="ml-auto text-sm text-ink-2 tabular-nums">{at + 1} of {total}</span>}</div>
     </Dialog>
@@ -137,7 +140,7 @@ function EditPicture({ row, known, onClose }: { row: Inspiration; known: string[
     <Dialog open onClose={onClose} title="Edit details" onSubmit={() => void save()} footer={<><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>Save details</Button></>}>
       <div className="grid gap-5 sm:grid-cols-[9rem_1fr]"><StudioImage path={row.image_path} alt={nameOf(row)} className="hidden aspect-3/4 w-full rounded-lg sm:block" />
         <div className="space-y-4"><Field label="Title" optional><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} /></Field>
-          <div><Field label="Tags" optional hint="Separate them with commas."><Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="texture, rain" /></Field>{offer.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{offer.map((t) => <button key={t} type="button" onClick={() => setTags([...have, t].join(', '))} className="min-h-8 rounded-full bg-sunk px-3 text-sm hover:bg-blush" aria-label={`Add tag ${t}`}>{t}</button>)}</div>}</div>
+          <div><Field label="Tags" optional hint="Separate them with commas."><Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="texture, rain" /></Field>{offer.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{offer.map((t) => <button key={t} type="button" onClick={() => setTags([...have, t].join(', '))} className="min-h-8 rounded-full bg-sunk px-3 text-sm transition-[background-color,scale] duration-200 hover:bg-blush active:scale-95" aria-label={`Add tag ${t}`}>{t}</button>)}</div>}</div>
           <Field label="Where it came from" optional error={error}><Input value={url} onChange={(e) => { setUrl(e.target.value); setError(null) }} inputMode="url" placeholder="https://" /></Field>
           <Field label="Collection" optional><ProjectSelect value={project} onChange={setProject} /></Field></div></div>
     </Dialog>

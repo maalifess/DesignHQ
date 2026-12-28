@@ -13,7 +13,7 @@ export const LOCAL_SETUP_CODE = 'local-setup-code'
 const SHIM = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
   create schema auth; create schema storage;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, created_at timestamptz default now());
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, email_confirmed_at timestamptz default now(), created_at timestamptz default now());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, storage, public to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
@@ -50,7 +50,7 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
       return fn(tx)
     })
 
-  const publicUser = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() })
+  const publicUser = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: new Date().toISOString(), app_metadata: {}, user_metadata: u.meta ?? {}, created_at: new Date().toISOString() })
   const session = (u) => {
     const exp = Math.floor(Date.now() / 1000) + 86400
     return { access_token: `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ sub: u.id, exp, role: 'authenticated', email: u.email })}.local`, token_type: 'bearer', expires_in: 86400, expires_at: exp, refresh_token: u.id, user: publicUser(u) }
@@ -141,6 +141,23 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
       return { json: publicUser(user) }
     }
     if (path === 'logout') return { status: 204 }
+    if (path === 'settings') return { json: { external: { email: true, google: process.env.LOCAL_GOOGLE !== 'off' } } }
+    // A pretend Google: pick anyone, and come back signed in. Someone who already has an account keeps it, as with the real one.
+    if (path === 'authorize') {
+      const back = new URL(url.searchParams.get('redirect_to')), who = url.searchParams.get('who')
+      if (!['127.0.0.1', 'localhost'].includes(back.hostname)) return { status: 400, json: { msg: 'Local addresses only' } }
+      if (who === 'nobody') return { redirect: `${back}#error=access_denied&error_description=The+user+denied+access` }
+      if (!who) {
+        const link = (w, label) => `<p><a href="?provider=google&redirect_to=${encodeURIComponent(back)}&who=${encodeURIComponent(w)}">${label}</a></p>`
+        return { raw: `<!doctype html><title>Pretend Google</title><body style="font:16px system-ui;padding:3rem"><h1>Pretend Google</h1><p>Local testing only.</p>${['ariba@atelier.test|Ariba Khan', 'sana@gmail.test|Sana Malik', 'stranger@gmail.test|Some Stranger'].map((w) => link(w, w.split('|')[0])).join('')}${link('nobody', 'Cancel')}`, type: 'text/html' }
+      }
+      const [email, name] = who.split('|')
+      let u = users.get(email)
+      if (!u) { u = { id: randomUUID(), email }; users.set(email, u); await db.query('insert into auth.users (id, email) values ($1, $2)', [u.id, email]) }
+      u.meta = { full_name: name, name }
+      const s = session(u)
+      return { redirect: `${back}#${new URLSearchParams({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: '86400', expires_at: String(s.expires_at), token_type: 'bearer' })}` }
+    }
     if (path === 'recover') return { json: {} }
     return { status: 404, json: { msg: 'Not found' } }
   }
@@ -212,6 +229,7 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
       const status = e.status ?? (e.code === '42501' ? (uidFrom(req) ? 403 : 401) : e.code === '23505' ? 409 : 400)
       out = { status, json: { message: e.message, code: e.code ?? 'error', details: e.detail ?? null, hint: null } }
     }
+    if (out.redirect) return res.writeHead(302, { ...cors, location: out.redirect }).end()
     if (out.raw) return res.writeHead(200, { ...cors, 'content-type': out.type }).end(out.raw)
     if (out.status === 204) return res.writeHead(204, cors).end()
     res.writeHead(out.status ?? 200, { ...cors, 'content-type': 'application/json' }).end(JSON.stringify(out.json ?? null))

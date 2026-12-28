@@ -16,6 +16,6 @@ export default function Planner() {
   useTitle('Planner')
   return (<>
     <PageHeader title="Planner" actions={<Segmented<Tab> label="Planner section" value={tab} onChange={(t) => setParams({ tab: t })} options={[...TABS]} />} />
-    {tab === 'tasks' ? <TaskBoard /> : tab === 'calendar' ? <CalendarView /> : <TimeLog />}
+    <div key={tab} className="enter">{tab === 'tasks' ? <TaskBoard /> : tab === 'calendar' ? <CalendarView /> : <TimeLog />}</div>
   </>)
 }

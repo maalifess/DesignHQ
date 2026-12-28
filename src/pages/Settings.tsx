@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useTrash } from '@/lib/db'
 import { findOldWork } from '@/lib/importOld'
 import { useTitle } from '@/lib/nav'
+import { Pill } from '@/lib/motion'
 import { cx, PageHeader, type Icon } from '@/ui'
 import { Account } from './settings/Account'
 import { BackupSection } from './settings/BackupSection'
@@ -32,10 +33,10 @@ export default function Settings() {
     <PageHeader title="Settings" />
     {Boolean(old.data?.length) && <OldWork items={old.data!} recheck={() => void old.refetch()} />}
     <div className="grid items-start gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10">
-      <nav aria-label="Settings" className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-22 lg:mx-0 lg:px-0"><ul className="flex gap-1 lg:flex-col">
-        {SECTIONS.map((s) => <li key={s.id} className="shrink-0"><Link to={`?section=${s.id}`} replace ref={s === now ? tab : undefined} aria-current={s === now ? 'page' : undefined} className={cx('flex min-h-10 items-center gap-2.5 rounded-md px-3 font-semibold', s === now ? 'bg-wine text-on-wine' : 'hover:bg-sunk')}><s.icon className="size-4.5" aria-hidden />{s.label}{s.id === 'trash' && items.length > 0 && <span className="ml-auto tabular-nums opacity-80">{items.length}</span>}</Link></li>)}
+      <nav aria-label="Settings" className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-22 lg:mx-0 lg:px-0"><ul className="relative isolate flex gap-1 lg:flex-col"><Pill on="[aria-current=page]" className="btn-wine -z-1 rounded-lg bg-wine" />
+        {SECTIONS.map((s) => <li key={s.id} className="shrink-0"><Link to={`?section=${s.id}`} replace ref={s === now ? tab : undefined} aria-current={s === now ? 'page' : undefined} className={cx('flex min-h-10 items-center gap-2.5 rounded-lg px-3 font-semibold transition-colors duration-200', s === now ? 'text-on-wine' : 'hover:bg-sunk')}><s.icon className="size-4.5" aria-hidden />{s.label}{s.id === 'trash' && items.length > 0 && <span className="ml-auto tabular-nums opacity-80">{items.length}</span>}</Link></li>)}
       </ul></nav>
-      <div className="max-w-3xl min-w-0">{now.show()}</div>
+      <div key={now.id} className="enter max-w-3xl min-w-0">{now.show()}</div>
     </div>
   </>)
 }

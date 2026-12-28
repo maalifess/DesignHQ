@@ -1,14 +1,16 @@
 import { Archive, ArchiveRestore, Copy, Pencil, Plus, SearchX, Shirt, Trash2 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { isFinished } from '@/lib/constants'
 import { createRow, trashRow, updateRow, useRows } from '@/lib/db'
 import { plural } from '@/lib/format'
 import { copyFile, removeFiles } from '@/lib/images'
+import { useGlide } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Look, Project } from '@/lib/types'
-import { Button, EmptyState, ErrorState, Menu, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
+import { Button, cx, EmptyState, ErrorState, Menu, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
+import { letLeave } from './collection/moving'
 import { CollectionDialog } from './studio/CollectionDialog'
 import { BareHanger, GarmentCard, NewGarment, Rail } from './studio/GarmentCard'
 
@@ -55,6 +57,7 @@ export default function Collections() {
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<{ project: Project | null } | null>(null)
   const [copying, setCopying] = useState<string | null>(null)
+  const rail = useGlide<HTMLUListElement>()
   useNewParam(() => setDialog({ project: null }))
 
   const show = SHOW.find((s) => s.value === params.get('show'))?.value ?? 'active'
@@ -94,16 +97,16 @@ export default function Collections() {
         query.trim() ? <EmptyState icon={SearchX} title={`No ${show} collections match “${query.trim()}”`} action={<>{elsewhere.map((s) => <Button key={s.value} onClick={() => setParam('show', s.value, 'active')}>Show {count(s.value)} {s.label.toLowerCase()}</Button>)}<Button variant="ghost" onClick={() => setQuery('')}>Clear search</Button></>} />
           : <EmptyState icon={Shirt} title={emptyTitle} action={show === 'active' && <Button variant="primary" icon={Plus} onClick={add}>Add a collection</Button>}>{emptyText}</EmptyState>
       ) : (
-        <ul className="marking-paper -mx-4 grid grid-cols-2 gap-y-9 overflow-x-clip border-y border-line bg-surface pt-5 pb-7 sm:mx-0 sm:grid-cols-3 sm:rounded-2xl sm:border xl:grid-cols-4">
-          {loading ? [0, 1, 2, 3].map((i) => <Peg key={i}><BareHanger /><Skeleton className="garment -mt-7 aspect-[5/7]" /><Skeleton className="mt-3 h-5" /></Peg>) : list.map((p) => (
-            <Peg key={p.id}><GarmentCard project={p} menu={<Menu label={`Options for ${p.title}`} items={[
+        <ul ref={rail} className="marking-paper relative -mx-4 grid grid-cols-2 gap-y-9 overflow-x-clip border-y border-line bg-surface pt-5 pb-7 shadow-soft sm:mx-0 sm:grid-cols-3 sm:rounded-3xl sm:border xl:grid-cols-4">
+          {loading ? [0, 1, 2, 3].map((i) => <Peg key={i}><BareHanger /><Skeleton className="garment -mt-7 aspect-[5/7]" /><Skeleton className="mt-3 h-5" /></Peg>) : list.map((p, i) => (
+            <Peg key={p.id} id={p.id}><GarmentCard project={p} order={i} menu={<Menu label={`Options for ${p.title}`} items={[
               { label: 'Edit', icon: Pencil, onSelect: () => setDialog({ project: p }) },
               { label: copying === p.id ? 'Duplicating' : 'Duplicate', icon: Copy, disabled: Boolean(copying) || looks.loading || Boolean(looks.error), onSelect: () => void copy(p) },
               { label: p.archived_at ? 'Unarchive' : 'Archive', icon: p.archived_at ? ArchiveRestore : Archive, onSelect: () => void archive(p, !p.archived_at) },
-              { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trashRow('projects', p.id, p.title) },
+              { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => { letLeave(p.id); void trashRow('projects', p.id, p.title) } },
             ]} />} /></Peg>
           ))}
-          {!loading && show === 'active' && !query.trim() && <Peg><NewGarment onClick={add} /></Peg>}
+          {!loading && show === 'active' && !query.trim() && <Peg key="new" id="new"><NewGarment onClick={add} order={list.length} /></Peg>}
         </ul>
       )}
     </>)}
@@ -111,5 +114,10 @@ export default function Collections() {
   </>)
 }
 
-/** One place on the wall. The rail pieces join up along a row, and the last one runs on to the edge. */
-const Peg = ({ children }: { children: ReactNode }) => <li className="group/peg relative min-w-0 px-3 sm:px-6"><Rail className="group-last/peg:-right-[100vw]" />{children}</li>
+/** One place on the wall. The rail pieces join up along a row, and the last one runs on to the edge. What hangs there glides along when the wall is sorted. */
+function Peg({ id, children }: { id?: string; children: ReactNode }) {
+  // Moving a card on the page would hang it up all over again, so its arrival is switched off once it has happened.
+  const [hung, setHung] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setHung(true), 1800); return () => clearTimeout(t) }, [])
+  return <li className="group/peg relative min-w-0 px-3 sm:px-6"><Rail className="group-last/peg:-right-[100vw]" /><div data-flip={id} className={cx(hung && '[&_:not(.skeleton)]:animate-none!')}>{children}</div></li>
+}

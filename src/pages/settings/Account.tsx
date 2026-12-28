@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useAuth } from '@/lib/auth'
 import { explain, supabase } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
-import { Button, Field, Input, Panel, Switch } from '@/ui'
+import { Button, confirm, Field, Input, Panel, Switch } from '@/ui'
 
 export function Account() {
   const { email, signOut } = useAuth()
@@ -31,6 +31,39 @@ export function Account() {
         {error && <p role="alert" className="rounded-md bg-bad-soft px-3 py-2 text-bad">{error}</p>}
         <Button type="submit" variant="primary" busy={busy}>Change password</Button>
       </form></Panel>
+      <HandOver />
     </div>
+  )
+}
+
+/** Moves the whole studio to another account, once that person has signed in and accepted. */
+function HandOver() {
+  const { offeredTo, noteOffer } = useAuth()
+  const [to, setTo] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
+  const offer = async (email: string | null) => {
+    setBusy(true); setError(null)
+    const { data, error: e } = await supabase.rpc('offer_studio', { to_email: email })
+    setBusy(false)
+    if (e) { setError(explain(e)); return }
+    setTo(''); noteOffer(data)
+    toast.ok(email ? 'Ready for them to open' : 'You are keeping the studio')
+  }
+  const ask = async () => {
+    const email = to.trim().toLowerCase()
+    if (!email || busy) return
+    if (await confirm({ title: 'Give the studio away?', body: <>Once <strong className="break-all text-ink">{email}</strong> signs in and opens it, everything here is theirs and this account can’t get back in. Until then you can change your mind.</>, action: 'Give the studio' })) await offer(email)
+  }
+  return (
+    <Panel title="Give the studio to another account">
+      {offeredTo ? <div className="enter space-y-4">
+        <p>Waiting for <strong className="break-all">{offeredTo}</strong>. They need to sign up or sign in with that email address, with Google or a password, and choose to open it. Until they do, the studio stays yours.</p>
+        <Button busy={busy} onClick={() => void offer(null)}>Keep the studio</Button>
+      </div> : <form className="max-w-sm space-y-4" onSubmit={(e) => { e.preventDefault(); void ask() }}>
+        <p className="text-ink-2">The studio opens for one account at a time. This moves all of it, with every collection, sketch and file, to someone else’s login.</p>
+        <Field label="Their email address"><Input type="email" autoComplete="off" required value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <Button type="submit" busy={busy}>Give the studio</Button>
+      </form>}
+      {error && <p role="alert" className="mt-4 rounded-lg bg-bad-soft px-3 py-2 text-bad">{error}</p>}
+    </Panel>
   )
 }

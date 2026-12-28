@@ -1,11 +1,14 @@
 // Portfolio, public page, settings, trash, backup and old browser work.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { ownStudio } from './kit.mjs'
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC', 'base64')
 export default async function (open) {
   const tag = `show${Date.now().toString(36)}`, slug = `ariba-${tag}`
-  const s = await open()
+  // It empties the trash, so it can't share a studio with the other tests.
+  const { app, stop } = await ownStudio(5193, { empty: false })
+  const s = await open({ app }).catch((e) => { stop(); throw e })
   const { page, go, problems, overflow } = s
   const toast = (t) => page.getByText(t, { exact: true }).first().waitFor()
   const gone = () => page.getByRole('dialog').waitFor({ state: 'detached' })
@@ -60,7 +63,7 @@ export default async function (open) {
     await page.getByRole('button', { name: 'Save details' }).click(); await toast('Page details saved'); await gone()
     const publish = page.getByRole('switch', { name: 'Publish your page' })
     if (!(await publish.isChecked())) { await publish.click(); await toast('Page published') }
-    visitor = await open({ signIn: false })
+    visitor = await open({ signIn: false, app })
     await visitor.go(`/p/${slug}`)
     await visitor.page.getByRole('heading', { level: 1, name: `${tag} studio` }).waitFor()
     assert.equal(await visitor.page.locator('h1').count(), 1)
@@ -142,5 +145,5 @@ export default async function (open) {
     await page.getByLabel('New password', { exact: true }).fill('long enough words'); await page.getByLabel('New password again').fill('something else'); await page.getByText('The two passwords don’t match.').waitFor()
     assert.deepEqual(await overflow(), [])
     assert.deepEqual([...problems, ...visitor.problems], [])
-  } finally { await visitor?.close(); await s.close() }
+  } finally { await visitor?.close(); await s.close(); stop() }
 }

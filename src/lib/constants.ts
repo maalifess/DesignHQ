@@ -16,6 +16,8 @@ export const EVENT_KIND: Record<EventKind, string> = { deadline: 'Deadline', cla
 export const MATERIAL_KIND: Record<MaterialKind, string> = { fabric: 'Fabric', lining: 'Lining', trim: 'Trim', notion: 'Notion', tool: 'Tool', other: 'Other' }
 export const MATERIAL_STATUS: Record<MaterialStatus, string> = { to_buy: 'To buy', ordered: 'Ordered', in_hand: 'In hand' }
 
+export const CURRENCIES: [code: string, name: string][] = [['PKR', 'Pakistani rupee'], ['AED', 'UAE dirham'], ['AUD', 'Australian dollar'], ['BDT', 'Bangladeshi taka'], ['CAD', 'Canadian dollar'], ['CNY', 'Chinese yuan'], ['EUR', 'Euro'], ['GBP', 'British pound'], ['INR', 'Indian rupee'], ['JPY', 'Japanese yen'], ['QAR', 'Qatari riyal'], ['SAR', 'Saudi riyal'], ['TRY', 'Turkish lira'], ['USD', 'US dollar']]
+
 export const BODY_MEASUREMENTS = [
   { id: 'bust', name: 'Bust' }, { id: 'underbust', name: 'Under bust' }, { id: 'waist', name: 'Waist' },
   { id: 'high_hip', name: 'High hip' }, { id: 'hip', name: 'Hip' }, { id: 'shoulder', name: 'Shoulder width' },

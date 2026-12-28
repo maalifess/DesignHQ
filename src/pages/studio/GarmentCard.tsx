@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { isFinished, stageName } from '@/lib/constants'
+import { useHangIn } from '@/lib/motion'
 import type { Project, Swatch } from '@/lib/types'
 import { Chip, cx, DueChip, HangerIcon, StudioImage, TapeMeasure } from '@/ui'
 
@@ -16,7 +17,7 @@ const lengthOf = (id: string) => LENGTHS[[...id].reduce((n, c) => n + c.charCode
 /** The cloth itself: the cover picture, or stripes of the palette, or plain cloth with a centre seam. */
 export function Garment({ cover, palette, className, style }: { cover: string | null; palette: Swatch[]; className?: string; style?: CSSProperties }) {
   return (
-    <div className={cx('garment flex w-full bg-blush', className)} style={style}>
+    <div className={cx('garment drape flex w-full bg-blush', className)} style={style}>
       {cover ? <StudioImage path={cover} alt="" className="size-full" />
         : palette.length ? palette.slice(0, 8).map((c, i) => <span key={i} className="h-full" style={{ background: c.hex, flex: STRIPES[i % STRIPES.length] }} />)
           : <span className="mx-auto h-full border-l-2 border-dashed border-accent/45" />}
@@ -26,12 +27,13 @@ export function Garment({ cover, palette, className, style }: { cover: string | 
 const Hanger = ({ className }: { className?: string }) => <HangerIcon className={cx('mx-auto mt-0.5 w-20', className)} />
 
 /** One collection hanging on the rail, with its name, due date and stage underneath. */
-export function GarmentCard({ project: p, menu, className }: { project: Project; menu?: ReactNode; className?: string }) {
+export function GarmentCard({ project: p, menu, className, order = 0 }: { project: Project; menu?: ReactNode; className?: string; /** Its place on the rail, so each arrives just after the one before. */ order?: number }) {
+  const cloth = useHangIn<HTMLDivElement>(order)
   const to = `/collections/${p.id}`, stage = Math.min(Math.max(p.stage_num || 1, 1), 9), done = isFinished(p)
   return (
-    <article className={cx('relative min-w-0', className)}>
+    <article className={cx('hang-in relative min-w-0', className)} style={{ animationDelay: `${Math.min(order, 8) * 60}ms` }}>
       <Link to={to} tabIndex={-1} aria-hidden className="block">
-        <div className="sway"><Hanger className="text-ink-2" /><div className="-mt-7 aspect-[5/7]"><div className={SHADOW} style={{ height: `${lengthOf(p.id)}%` }}><Garment cover={p.cover_path} palette={p.palette ?? []} className="h-full" /></div></div></div>
+        <div ref={cloth} className="sway"><Hanger className="text-ink-2" /><div className="-mt-7 aspect-[5/7]"><div className={SHADOW} style={{ height: `${lengthOf(p.id)}%` }}><Garment cover={p.cover_path} palette={p.palette ?? []} className="h-full" /></div></div></div>
       </Link>
       <div className="mt-3 flex min-h-13 items-start gap-1">
         <h3 className="min-w-0 flex-1 font-display text-lg leading-snug font-bold"><Link to={to} title={p.title} className="line-clamp-2 break-words hover:underline">{p.title}</Link></h3>
@@ -46,13 +48,14 @@ export function GarmentCard({ project: p, menu, className }: { project: Project;
 }
 
 /** An empty hanger with the next garment chalked out below it. */
-export function NewGarment({ onClick, label = 'New collection', className }: { onClick: () => void; label?: string; className?: string }) {
+export function NewGarment({ onClick, label = 'New collection', className, order = 0 }: { onClick: () => void; label?: string; className?: string; order?: number }) {
+  const cloth = useHangIn<HTMLSpanElement>(order)
   return (
-    <button type="button" onClick={onClick} className={cx('group relative block w-full min-w-0 self-start rounded-lg text-chalk', className)}>
-      <span className="sway block"><Hanger className="text-ink-2" />
+    <button type="button" onClick={onClick} style={{ animationDelay: `${Math.min(order, 8) * 60}ms` }} className={cx('hang-in group relative block w-full min-w-0 self-start rounded-lg text-chalk', className)}>
+      <span ref={cloth} className="sway block"><Hanger className="text-ink-2" />
         <span className="relative -mt-7 block aspect-[5/7]">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden><polygon points="39,0 61,0 66,3.5 100,13 100,100 0,100 0,13 34,3.5" vectorEffect="non-scaling-stroke" strokeDasharray="7 6" className="fill-surface stroke-current stroke-2 transition-colors group-hover:fill-chalk-soft" /></svg>
-          <span className="absolute inset-x-2 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5 text-center font-semibold"><Plus className="size-6" aria-hidden />{label}</span>
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden><polygon points="39,0 61,0 66,3.5 100,13 100,100 0,100 0,13 34,3.5" vectorEffect="non-scaling-stroke" strokeDasharray="7 6" className="fill-surface stroke-current stroke-2 transition-colors duration-300 group-hover:fill-chalk-soft" /></svg>
+          <span className="absolute inset-x-2 top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5 text-center font-semibold"><Plus className="size-6 transition-transform duration-500 ease-spring group-hover:rotate-90" aria-hidden />{label}</span>
         </span>
       </span>
     </button>

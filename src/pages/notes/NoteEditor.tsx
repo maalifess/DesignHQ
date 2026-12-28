@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { NOTE_CATEGORIES } from '@/lib/constants'
 import { createRow, trashRow, updateRow, useProjectMap, useRows } from '@/lib/db'
 import { ago } from '@/lib/format'
+import { fadeAway } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import type { Note } from '@/lib/types'
 import { Button, cx, Field, IconButton, Input, Menu, ProjectSelect, Select } from '@/ui'
@@ -59,16 +60,16 @@ export function NoteEditor({ note }: { note: Note }) {
     try { await navigator.clipboard.writeText([title.trim() || UNTITLED, editor.getText({ blockSeparator: '\n' }).trim()].join('\n\n').trim()); toast.ok('Note copied as text') }
     catch { toast.error('Copying was blocked. Select the text and copy it instead.') }
   }
-  const trash = async () => { await flush(); navigate('/notes'); await trashRow('notes', note.id, noteTitle({ title })) }
+  const trash = async () => { await flush(); fadeAway(document.querySelector(`[data-flip="${note.id}"]`), 'item'); navigate('/notes'); await trashRow('notes', note.id, noteTitle({ title })) }
 
   const collection = projects.get(note.project_id ?? '')
   const lookNames = [...new Set(looks.filter((l) => !note.project_id || l.project_id === note.project_id).map((l) => l.name))]
   const categories = note.category && !NOTE_CATEGORIES.includes(note.category) ? [note.category, ...NOTE_CATEGORIES] : NOTE_CATEGORIES
   return (
-    <article className="min-w-0 rounded-xl border border-line bg-surface print:border-0">
+    <article className="min-w-0 rounded-2xl border border-line bg-surface shadow-soft print:border-0 print:shadow-none">
       <div className="no-print flex items-center gap-1 border-b border-line py-1.5 pr-2 pl-3">
         <Link to="/notes" className="mr-1 inline-flex min-h-10 items-center gap-1.5 rounded-md pr-2 font-semibold lg:hidden"><ArrowLeft className="size-4.5" aria-hidden />Notes</Link>
-        <p className={cx('min-w-0 truncate text-sm', state === 'failed' ? 'font-semibold text-bad' : 'text-ink-2')}>{STATE[state]}{state === 'saved' && <span className="hidden sm:inline"> {ago(note.updated_at)}</span>}</p>
+        <p key={STATE[state]} className={cx('fade-in min-w-0 truncate text-sm', state === 'failed' ? 'font-semibold text-bad' : 'text-ink-2')}>{STATE[state]}{state === 'saved' && <span className="hidden sm:inline"> {ago(note.updated_at)}</span>}</p>
         {state === 'failed' && <Button size="sm" onClick={() => void flush()}>Try again</Button>}
         <span className="ml-auto" />
         <IconButton icon={note.pinned ? PinOff : Pin} label={note.pinned ? 'Unpin note' : 'Pin note'} onClick={() => void updateRow('notes', note.id, { pinned: !note.pinned })} />
@@ -77,7 +78,7 @@ export function NoteEditor({ note }: { note: Note }) {
           { label: 'Print', icon: Printer, onSelect: () => window.print() }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trash() },
         ]} />
       </div>
-      <div className="px-4 pt-5 sm:px-7">
+      <div className="enter px-4 pt-5 sm:px-7">
         <textarea ref={titleRef} rows={1} value={title} maxLength={200} onChange={(e) => setTitleText(e.target.value)} onBlur={() => void flush()} aria-label="Note title" placeholder="Title"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); editor.commands.setTextSelection(0); editor.view.focus() /* TipTap's focus command waits a frame, so a fast first letter would land in the title */ } }}
           className="no-print block w-full resize-none overflow-hidden rounded-sm bg-transparent font-display text-3xl leading-tight font-bold placeholder:text-ink-2/60 focus-visible:outline-offset-4" />
@@ -91,12 +92,12 @@ export function NoteEditor({ note }: { note: Note }) {
         </div>
       </div>
       <Toolbar editor={editor} />
-      <div className="relative px-4 py-4 sm:px-7">
+      <div className="enter relative px-4 py-4 [animation-delay:50ms] sm:px-7">
         {start.simplified && <p className="no-print mb-3 rounded-md bg-tape-soft px-3 py-2 text-sm text-tape-ink">This older note had formatting that can’t be shown here, so you’re seeing its text.</p>}
-        <EditorContent editor={editor} className="[&_.tableWrapper]:overflow-x-auto [&_input[type=checkbox]]:mt-1.5 [&_input[type=checkbox]]:size-4.5 [&_input[type=checkbox]]:accent-wine [&_li[data-checked=true]>div]:text-ink-2 [&_li[data-checked=true]>div]:line-through [&_td]:min-w-24 [&_th]:min-w-24 [&_th]:bg-sunk" />
-        {info.empty && <div className="no-print pointer-events-none absolute inset-x-4 top-6 sm:inset-x-7">
+        <EditorContent editor={editor} className="[&_.tableWrapper]:overflow-x-auto [&_input[type=checkbox]]:mt-1 [&_li[data-checked=true]>div]:text-ink-2 [&_li[data-checked=true]>div]:line-through [&_td]:min-w-24 [&_th]:min-w-24 [&_th]:bg-sunk" />
+        {info.empty && <div className="fade-in no-print pointer-events-none absolute inset-x-4 top-6 sm:inset-x-7">
           <p className="text-ink-2/80">Start writing, or begin with</p>
-          <div className="mt-3 flex flex-wrap gap-2">{TEMPLATES.map((t) => <Button key={t.id} size="sm" className="pointer-events-auto min-h-10" onClick={() => applyTemplate(t)}>{t.label}</Button>)}</div>
+          <div className="stagger mt-3 flex flex-wrap gap-2">{TEMPLATES.map((t) => <Button key={t.id} size="sm" className="pointer-events-auto min-h-10" onClick={() => applyTemplate(t)}>{t.label}</Button>)}</div>
         </div>}
       </div>
       <p className="no-print border-t border-line px-4 py-2.5 text-sm text-ink-2 sm:px-7">{info.words === 1 ? '1 word' : `${info.words.toLocaleString('en')} words`}</p>

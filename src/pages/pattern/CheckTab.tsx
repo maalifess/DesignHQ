@@ -34,25 +34,25 @@ export function CheckTab({ pattern, onAddChart }: { pattern: Pattern; onAddChart
   return (
     <div>
       <Field label="Check against" className="mb-5 max-w-sm"><Select value={person?.id ?? ''} onChange={(e) => choose({ person: e.target.value || null })}><option value="">Choose a person or form</option>{people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
-      {!person ? <p className="text-ink-2">Pick someone from your fit book to see their closest size and how much ease each measurement leaves.</p> : <>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-xl bg-tape-soft px-5 py-4 text-tape-ink">
+      {!person ? <p className="fade-in text-ink-2">Pick someone from your fit book to see their closest size and how much ease each measurement leaves.</p> : <div key={person.id} className="enter">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-tape-soft px-5 py-4 text-tape-ink">
           {best === null ? <p className="max-w-prose">Nothing on this chart lines up with {person.name}'s measurements yet. Match the rows below, or <Link to={`/fit-book/${person.id}`} className="font-semibold underline">add measurements for {person.name}</Link>.</p>
-            : <p className="max-w-prose"><span className="block text-2xl leading-tight font-extrabold">Size {chart.sizes[best]} is closest for {person.name}</span><span className="mt-1 block">{size === best ? '' : `Showing size ${chart.sizes[size]}. `}{tight ? `${tight} of ${compared.length} measurements ${tight === 1 ? 'is' : 'are'} smaller than the body in this size.` : `Every compared measurement clears the body in this size.`}</span></p>}
+            : <p className="max-w-prose"><span key={best} className="enter block text-2xl leading-tight font-extrabold">Size {chart.sizes[best]} is closest for {person.name}</span><span className="mt-1 block">{size === best ? '' : `Showing size ${chart.sizes[size]}. `}{tight ? `${tight} of ${compared.length} measurements ${tight === 1 ? 'is' : 'are'} smaller than the body in this size.` : `Every compared measurement clears the body in this size.`}</span></p>}
           {chart.sizes.length > 1 && <Segmented label="Size to compare" value={chart.sizes[size]} onChange={setPicked} options={chart.sizes.map((s) => ({ value: s, label: s }))} />}
         </div>
-        <div role="table" aria-label={`Size ${chart.sizes[size]} against ${person.name}`} className="overflow-hidden rounded-xl border border-line bg-surface">
+        <div role="table" aria-label={`Size ${chart.sizes[size]} against ${person.name}`} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-soft">
           <div role="row" className={cx(ROW, 'hidden text-sm font-semibold text-ink-2 sm:grid')}><span role="columnheader">On the chart</span><span role="columnheader">Compare with</span><span role="columnheader">Body</span><span role="columnheader">Size {chart.sizes[size]}</span><span role="columnheader">Ease</span></div>
           {chart.rows.map((r, i) => { const id = matches[i], body = id ? person.measurements[id] : undefined, e = ease[i]; const name = r.name || `Row ${i + 1}`; return (
-            <div role="row" key={i} className={cx(ROW, 'grid border-t border-line first:border-0')}>
+            <div role="row" key={i} className={cx(ROW, 'grid border-t border-line transition-colors duration-200 first:border-0 hover:bg-sunk/40')}>
               <span role="rowheader" className="col-span-3 font-semibold break-words sm:col-span-1">{name}</span>
               <span role="cell" className="col-span-3 sm:col-span-1"><Select aria-label={`Compare ${name} with`} value={id ?? ''} onChange={(ev) => choose({ matches: { ...choice.matches, [r.name]: ev.target.value } })}><option value="">Don't compare</option>{BODY_MEASUREMENTS.map((m) => <option key={m.id} value={m.id}>{m.name}{isMeasured(person.measurements[m.id]) ? '' : ' (not measured)'}</option>)}</Select></span>
               <span role="cell" className="tabular-nums"><Small>Body</Small>{isMeasured(body) ? showCm(body, chart.unit) : <span className="text-ink-2">{id ? 'Not measured' : 'None'}</span>}</span>
-              <span role="cell" className="tabular-nums"><Small>Size {chart.sizes[size]}</Small>{show(valueAt(r, size, baseIndex(chart)), chart.unit)}</span>
-              <span role="cell" className={cx('font-bold tabular-nums', e !== null && e !== undefined && (e < -0.05 ? 'text-bad' : 'text-good'))}><Small>Ease</Small>{e === null || e === undefined ? <span className="font-normal text-ink-2">Nothing to compare</span> : <>{showDifference(e, chart.unit).replace('Same', 'None')}{e < -0.05 && <span className="block text-sm font-semibold">Too small</span>}</>}</span>
+              <span role="cell" className="tabular-nums"><Small>Size {chart.sizes[size]}</Small><span key={size} className="enter inline-block">{show(valueAt(r, size, baseIndex(chart)), chart.unit)}</span></span>
+              <span role="cell" className={cx('font-bold tabular-nums transition-colors duration-300', e !== null && e !== undefined && (e < -0.05 ? 'text-bad' : 'text-good'))}><Small>Ease</Small>{e === null || e === undefined ? <span className="font-normal text-ink-2">Nothing to compare</span> : <span key={`${size}-${id}`} className="enter inline-block">{showDifference(e, chart.unit).replace('Same', 'None')}{e < -0.05 && <span className="block text-sm font-semibold">Too small</span>}</span>}</span>
             </div>) })}
         </div>
         <p className="mt-3 max-w-prose text-sm text-ink-2">Ease is the chart minus the body. The closest size has the smallest gap across everything compared.</p>
-      </>}
+      </div>}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { ago, plural } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import type { Moodboard, Project } from '@/lib/types'
 import { Button, cx, Dialog, ErrorState, LinkButton, Menu, SearchInput, Skeleton, StudioImage, type Icon } from '@/ui'
+import { GlideList, letLeave } from './moving'
 import { ofProject } from './shared'
 
 type Kind = 'sketches' | 'moodboards' | 'patterns' | 'notes'
@@ -30,6 +31,7 @@ export function Work({ project }: { project: Project }) {
     notes: (mine) => pick(notes.rows, project, mine).map((n) => ({ id: n.id, title: name(n.title, 'note'), detail: n.body?.trim().slice(0, 160) || `Edited ${ago(n.updated_at)}` })),
   }
   const remove = async (kind: Kind, item: Item) => {
+    letLeave(item.id)
     const sketch = kind === 'sketches' ? sketches.rows.find((s) => s.id === item.id) : undefined
     const row = sketch ? await updateRow('sketches', item.id, { project_id: null, look_id: null }) : await updateRow(kind, item.id, { project_id: null })
     if (row) toast.ok(`Removed "${item.title}" from the collection`, { label: 'Undo', run: () => void (sketch ? updateRow('sketches', item.id, { project_id: project.id, look_id: sketch.look_id }) : updateRow(kind, item.id, { project_id: project.id })) })
@@ -39,29 +41,30 @@ export function Work({ project }: { project: Project }) {
   )
   const menu = (kind: Kind, item: Item, className?: string) => <Menu className={className} label={`Options for ${item.title}`} items={[{ label: 'Remove from collection', icon: Unlink, onSelect: () => void remove(kind, item) }]} />
   const list = (kind: Kind) => (items: Item[]) => (
-    <ul className="divide-y divide-line">{items.map((i) => (
-      <li key={i.id} className="flex items-center gap-2 py-1.5">
+    <GlideList className="divide-y divide-line">{items.map((i) => (
+      <li key={i.id} data-flip={i.id} className="flex items-center gap-2 py-1.5">
         <Link to={`${KINDS[kind].page}/${i.id}`} className="group flex min-h-11 min-w-0 flex-1 items-center gap-3">
-          {kind === 'patterns' && <StudioImage path={i.image} alt="" className="size-11 shrink-0 rounded-md" />}
+          {kind === 'patterns' && <StudioImage path={i.image} alt="" className="size-11 shrink-0 rounded-md transition-[scale] duration-300 ease-out group-hover:scale-106" />}
           <span className="min-w-0"><span className="block truncate font-semibold group-hover:underline">{i.title}</span>{i.detail && <span className="block truncate text-sm text-ink-2">{i.detail}</span>}</span>
         </Link>
         {menu(kind, i)}
       </li>
-    ))}</ul>
+    ))}</GlideList>
   )
   return (
     <div className="space-y-8">
       {section('sketches', sketches, (items) => (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">{items.map((i) => <li key={i.id} className="min-w-0"><Link to={`/sketchbook/${i.id}`} className="group block rounded-lg"><StudioImage path={i.image} alt="" className="aspect-[3/4] w-full rounded-lg border border-line bg-surface" /></Link><div className="mt-1 flex items-center"><Link to={`/sketchbook/${i.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{i.title}</Link>{menu('sketches', i, '-mr-2')}</div></li>)}</ul>
+        <GlideList className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">{items.map((i) => <li key={i.id} data-flip={i.id} className="min-w-0"><Link to={`/sketchbook/${i.id}`} className={CARD}><StudioImage path={i.image} alt="" className="aspect-[3/4] w-full bg-surface transition-[scale] duration-500 ease-out group-hover:scale-103" /></Link><div className="mt-1.5 flex items-center"><Link to={`/sketchbook/${i.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{i.title}</Link>{menu('sketches', i, '-mr-2')}</div></li>)}</GlideList>
       ))}
       {section('moodboards', boards, (items) => (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((i) => <li key={i.id} className="min-w-0"><Link to={`/boards/${i.id}`} className="block overflow-hidden rounded-lg border border-line bg-surface">{i.image ? <StudioImage path={i.image} alt="" className="aspect-[16/9] w-full" /> : <span className="marking-paper block aspect-[16/9] w-full" />}</Link><div className="mt-1 flex items-center gap-2"><Link to={`/boards/${i.id}`} className="min-w-0 truncate font-semibold hover:underline">{i.title}</Link><span className="flex-1 text-sm whitespace-nowrap text-ink-2">{i.detail}</span>{menu('moodboards', i, '-mr-2')}</div></li>)}</ul>
+        <GlideList className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{items.map((i) => <li key={i.id} data-flip={i.id} className="min-w-0"><Link to={`/boards/${i.id}`} className={CARD}>{i.image ? <StudioImage path={i.image} alt="" className="aspect-[16/9] w-full transition-[scale] duration-500 ease-out group-hover:scale-103" /> : <span className="marking-paper block aspect-[16/9] w-full" />}</Link><div className="mt-1.5 flex items-center gap-2"><Link to={`/boards/${i.id}`} className="min-w-0 truncate font-semibold hover:underline">{i.title}</Link><span className="flex-1 text-sm whitespace-nowrap text-ink-2">{i.detail}</span>{menu('moodboards', i, '-mr-2')}</div></li>)}</GlideList>
       ))}
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">{section('patterns', patterns, list('patterns'))}{section('notes', notes, list('notes'))}</div>
       {picking && <Picker kind={picking} project={project} items={toItems[picking](false)} onClose={() => setPicking(null)} />}
     </div>
   )
 }
+const CARD = 'lift group block overflow-hidden rounded-xl border border-line bg-surface shadow-soft'
 const pick = <T extends { project_id: string | null }>(rows: T[], project: Project, mine: boolean) => (mine ? ofProject(rows, project) : rows.filter((r) => !r.project_id))
 
 function Section({ kind, project, items, source, onPick, children }: { kind: Kind; project: Project; items: Item[]; source: { loading: boolean; error: string | null; retry: () => unknown }; onPick: () => void; children: (items: Item[]) => ReactNode }) {
@@ -69,10 +72,10 @@ function Section({ kind, project, items, source, onPick, children }: { kind: Kin
   return (
     <section aria-label={k.title} className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line pb-2">
-        <h2 className="flex items-baseline gap-2 font-display text-xl font-bold">{k.title}{items.length > 0 && <span className="font-sans text-sm font-medium text-ink-2">{items.length}</span>}</h2>
+        <h2 className="flex items-baseline gap-2 font-display text-xl font-bold">{k.title}{items.length > 0 && <span key={items.length} className="pop-in font-sans text-sm font-medium text-ink-2">{items.length}</span>}</h2>
         <div className="flex gap-1"><Button size="sm" variant="ghost" icon={FolderPlus} onClick={onPick} aria-label={`Add existing ${k.many}`}>Add existing</Button><LinkButton size="sm" to={`${k.make}${project.id}`} icon={Plus}>New {k.one}</LinkButton></div>
       </div>
-      {source.loading ? <Skeleton className="h-28" /> : source.error && !items.length ? <ErrorState message={source.error} retry={source.retry} /> : items.length ? children(items) : <p className="flex items-center gap-2 py-3 text-ink-2"><k.icon className="size-4.5" aria-hidden />{k.empty}</p>}
+      {source.loading ? <Skeleton className="h-28" /> : source.error && !items.length ? <ErrorState message={source.error} retry={source.retry} /> : items.length ? children(items) : <p className="fade-in flex items-center gap-2 py-3 text-ink-2"><k.icon className="size-4.5" aria-hidden />{k.empty}</p>}
     </section>
   )
 }
@@ -96,13 +99,13 @@ function Picker({ kind, project, items, onClose }: { kind: Kind; project: Projec
         <p className="mb-3 text-ink-2">These don’t belong to a collection yet.</p>
         {items.length > 6 && <SearchInput value={search} onChange={setSearch} label={`Search ${k.many}`} className="mb-3" />}
         {!found.length && <p className="py-4 text-ink-2">Nothing matches “{search}”.</p>}
-        <ul className="space-y-1">{found.map((i) => (
-          <li key={i.id}><label className={cx('flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-1.5', chosen.has(i.id) ? 'border-chalk bg-chalk-soft' : 'border-line hover:bg-sunk/60')}>
+        <GlideList className="space-y-1">{found.map((i) => (
+          <li key={i.id} data-flip={`pick-${i.id}`}><label className={cx('flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-1.5 transition-[background-color,border-color,scale] duration-200 active:scale-99', chosen.has(i.id) ? 'border-chalk bg-chalk-soft' : 'border-line hover:bg-sunk/60')}>
             <input type="checkbox" checked={chosen.has(i.id)} onChange={() => toggle(i.id)} className="size-4.5 shrink-0 accent-(--wine)" />
             {i.image && <StudioImage path={i.image} alt="" className="size-10 shrink-0 rounded" />}
             <span className="min-w-0"><span className="block truncate font-semibold">{i.title}</span>{i.detail && <span className="block truncate text-sm text-ink-2">{i.detail}</span>}</span>
           </label></li>
-        ))}</ul>
+        ))}</GlideList>
       </>)}
     </Dialog>
   )

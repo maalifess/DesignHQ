@@ -1,12 +1,14 @@
 import { Copy, Plus, Scissors, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { GARMENT_TYPES, PATTERN_STAGE } from '@/lib/constants'
+import { PATTERN_STAGE } from '@/lib/constants'
 import { createRow, trashRow, useProjectMap, useRows, useTrash } from '@/lib/db'
 import { plural } from '@/lib/format'
+import { useGarmentTypes } from '@/lib/garments'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Pattern, PatternStage } from '@/lib/types'
+import { GlideList, letLeave } from '@/pages/collection/moving'
 import { duplicatePattern } from '@/pages/pattern/duplicate'
 import { GarmentDrawing } from '@/pages/pattern/GarmentDrawing'
 import { nextNumber } from '@/pages/pattern/grade'
@@ -76,21 +78,23 @@ export default function Patterns() {
 /** The tray the envelopes stand in, with a label plate on its front lip. */
 function Drawer({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section aria-label="Pattern drawer" className="overflow-hidden rounded-xl border border-line-strong/60 bg-sunk">
-      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 p-3.5 pt-6 shadow-[inset_0_12px_18px_-14px_rgb(var(--shade)/0.55)] sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-x-6 sm:gap-y-9 sm:p-6 sm:pt-8">{children}</ul>
-      <div className="flex justify-center border-t border-line-strong/60 bg-surface py-2.5"><p className="rounded-xs border-2 border-line-strong/70 bg-paper px-4 py-0.5 text-sm font-semibold tabular-nums">{label}</p></div>
+    <section aria-label="Pattern drawer" className="enter overflow-hidden rounded-2xl border border-line-strong/60 bg-sunk shadow-soft">
+      <GlideList className="grid grid-cols-2 gap-x-3.5 gap-y-7 p-3.5 pt-6 shadow-[inset_0_12px_18px_-14px_rgb(var(--shade)/0.55)] sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-x-6 sm:gap-y-9 sm:p-6 sm:pt-8">{children}</GlideList>
+      <div className="flex justify-center border-t border-line-strong/60 bg-surface py-2.5"><p key={label} className="fade-in rounded-xs border-2 border-line-strong/70 bg-paper px-4 py-0.5 text-sm font-semibold tabular-nums">{label}</p></div>
     </section>
   )
 }
 
+/** Tissue folded inside, showing through the thumb notch. It slides up as the envelope is opened. */
+const TISSUE = 'absolute -top-1.5 h-14 rounded-t-xs border border-tape-ink/25 bg-tape-soft transition-[translate,rotate] duration-350 ease-spring dark:border-tape/30 dark:bg-[#c9a75a]'
 const NOTCH = 'radial-gradient(circle 17px at 50% 0, transparent 97%, #000)'
 function Envelope({ p, project, busy, onDuplicate }: { p: Pattern; project?: string; busy: boolean; onDuplicate: () => void }) {
   const step = STAGE_KEYS.indexOf(p.stage)
   return (
-    <li className={cx('group relative min-w-0', busy && 'animate-pulse')}>
-      {/* Tissue pieces folded inside, showing through the thumb notch. */}
-      <div aria-hidden className="absolute inset-x-2.5 -top-1.5 h-12 rounded-t-xs border border-tape-ink/25 bg-tape-soft transition-transform dark:border-tape/30 dark:bg-[#c9a75a] duration-200 group-hover:-translate-y-1.5" />
-      <Link to={`/patterns/${p.id}`} className="relative block h-full rounded-xs drop-shadow-[0_3px_5px_rgb(var(--shade)/0.22)]">
+    <li data-flip={p.id} className={cx('group relative min-w-0', busy && 'animate-pulse')}>
+      <div aria-hidden className={cx(TISSUE, 'inset-x-4 brightness-94 group-hover:-translate-y-3.5 group-hover:-rotate-2 group-has-[a:focus-visible]:-translate-y-3.5 group-has-[a:focus-visible]:-rotate-2')} />
+      <div aria-hidden className={cx(TISSUE, 'inset-x-2.5 group-hover:-translate-y-2 group-hover:rotate-1 group-has-[a:focus-visible]:-translate-y-2 group-has-[a:focus-visible]:rotate-1')} />
+      <Link to={`/patterns/${p.id}`} className="relative block h-full rounded-xs drop-shadow-[0_3px_5px_rgb(var(--shade)/0.22)] transition-[filter,translate] duration-350 ease-out group-hover:translate-y-0.5 group-hover:drop-shadow-[0_10px_12px_rgb(var(--shade)/0.3)]">
         <article className="flex h-full flex-col overflow-hidden rounded-xs bg-surface" style={{ maskImage: NOTCH, WebkitMaskImage: NOTCH }}>
           <div className="flex items-end border-b-4 border-wine px-3 pt-6 pb-1.5"><p className={cx('min-w-0 truncate leading-none font-extrabold tracking-tight tabular-nums', p.pattern_no ? 'text-3xl sm:text-4xl' : 'text-lg text-ink-2')}>{p.pattern_no || 'No number'}</p></div>
           {p.image_path ? <StudioImage path={p.image_path} alt="" className="aspect-square w-full" /> : <div className="marking-paper relative aspect-square w-full bg-paper text-ink-2"><GarmentDrawing category={p.category} className="absolute inset-[11%] size-[78%]" /></div>}
@@ -98,16 +102,17 @@ function Envelope({ p, project, busy, onDuplicate }: { p: Pattern; project?: str
             <h2 className="line-clamp-2 font-display text-lg leading-snug font-bold break-words">{p.title}</h2>
             <p className="truncate text-sm text-ink-2">{p.category || 'No category'}</p>
             {project && <p className="truncate text-sm text-ink-2">For {project}</p>}
-            <div className="mt-auto pt-3"><p className="text-sm font-semibold">{PATTERN_STAGE[p.stage] ?? 'Draft'}</p><div aria-hidden className="mt-1 grid grid-cols-4 gap-1">{STAGE_KEYS.map((s, i) => <span key={s} className={cx('h-1.5 rounded-full', i <= step ? 'bg-wine' : 'bg-line')} />)}</div></div>
+            <div className="mt-auto pt-3"><p className="text-sm font-semibold">{PATTERN_STAGE[p.stage] ?? 'Draft'}</p><div aria-hidden className="mt-1 grid grid-cols-4 gap-1">{STAGE_KEYS.map((s, i) => <span key={s} className="h-1.5 overflow-hidden rounded-full bg-line">{i <= step && <span className="tape-in block h-full rounded-full bg-wine [animation-duration:0.4s]" style={{ animationDelay: `${250 + i * 110}ms` }} />}</span>)}</div></div>
           </div>
         </article>
       </Link>
-      <Menu label={`More for ${p.title}`} className="absolute! top-1 right-1" items={[{ label: 'Duplicate', icon: Copy, onSelect: onDuplicate, disabled: busy }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trashRow('patterns', p.id, p.title) }]} />
+      <Menu label={`More for ${p.title}`} className="absolute! top-1 right-1" items={[{ label: 'Duplicate', icon: Copy, onSelect: onDuplicate, disabled: busy }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => { letLeave(p.id); void trashRow('patterns', p.id, p.title) } }]} />
     </li>
   )
 }
 
 function NewPattern({ rows, project, onClose }: { rows: Pattern[]; project: string | null; onClose: () => void }) {
+  const garments = useGarmentTypes()
   const navigate = useNavigate()
   const trash = useTrash()
   const [title, setTitle] = useState(''), [number, setNumber] = useState<string | null>(null), [category, setCategory] = useState(''), [collection, setCollection] = useState(project)
@@ -129,7 +134,7 @@ function NewPattern({ rows, project, onClose }: { rows: Pattern[]; project: stri
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title" className="sm:col-span-2" error={missing && !title.trim() ? 'Give the pattern a title' : null}><Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Pleated trouser" maxLength={160} /></Field>
         <Field label="Pattern number" hint={clash ? `${clash.title} already uses this number` : undefined}><Input value={number ?? suggested} onChange={(e) => setNumber(e.target.value)} maxLength={24} /></Field>
-        <Field label="Category"><Select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Choose one</option>{GARMENT_TYPES.map((g) => <option key={g}>{g}</option>)}</Select></Field>
+        <Field label="Category"><Select value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Choose one</option>{garments.map((g) => <option key={g}>{g}</option>)}</Select></Field>
         <Field label="Collection"><ProjectSelect value={collection} onChange={setCollection} /></Field>
         <Field label="Stage"><Select value={stage} onChange={(e) => setStage(e.target.value as PatternStage)}>{STAGE_KEYS.map((s) => <option key={s} value={s}>{PATTERN_STAGE[s]}</option>)}</Select></Field>
       </div>

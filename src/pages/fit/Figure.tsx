@@ -43,15 +43,16 @@ export const GUIDE: Record<string, { path: string; how: string }> = {
 }
 
 /** Front outline with every measurement drawn on it. The one being filled in turns into a tape. */
-export function Figure({ filled, active, onPick, label, className }: { filled: (id: string) => boolean; active: string | null; onPick?: (id: string) => void; label: string; className?: string }) {
+export function Figure({ filled, active, onPick, onLook, label, className }: { filled: (id: string) => boolean; active: string | null; onPick?: (id: string) => void; /** The line under the pointer, or null when it leaves. */ onLook?: (id: string | null) => void; label: string; className?: string }) {
   const ids = Object.keys(GUIDE)
   return (
     <svg viewBox="0 0 240 552" role="img" aria-label={label} className={className}>
       <g className="fill-surface stroke-ink-2" strokeWidth="1.6" strokeLinejoin="round">{ARMS.map((d) => <path key={d} d={d} />)}<path d={TORSO} /><path d="M120 14C107 14 102 26 103 40C104 56 112 72 120 72C128 72 136 56 137 40C138 26 133 14 120 14Z" /></g>
       <g fill="none" strokeLinecap="round">
-        {ids.filter((id) => id !== active).map((id) => <path key={id} d={GUIDE[id].path} strokeWidth="1.8" strokeDasharray={filled(id) ? undefined : '1.500 4'} className={cx(filled(id) ? 'stroke-chalk' : 'stroke-line-strong')} />)}
-        {active && GUIDE[active] && <><path d={GUIDE[active].path} strokeWidth="8.5" className="stroke-[#2a1019]" /><path d={GUIDE[active].path} strokeWidth="6" className="stroke-tape" /></>}
-        {onPick && ids.map((id) => <path key={id} d={GUIDE[id].path} strokeWidth="13" stroke="transparent" pointerEvents="stroke" className="cursor-pointer" onClick={() => onPick(id)} />)}
+        {ids.map((id, i) => filled(id) ? <path key={`${id}-on`} d={GUIDE[id].path} pathLength="1" strokeWidth="1.8" className="draw-in stroke-chalk" style={{ animationDelay: `${i * 35}ms` }} />
+          : <path key={id} d={GUIDE[id].path} strokeWidth="1.8" strokeDasharray="1.500 4" className="fade-in stroke-line-strong" />)}
+        {ids.map((id) => <g key={id} strokeDasharray="1" strokeDashoffset={id === active ? 0 : 1} className={cx('transition-[stroke-dashoffset,opacity] ease-out', id === active ? 'opacity-100 duration-[420ms,80ms]' : 'opacity-0 duration-[260ms,160ms]')}><path d={GUIDE[id].path} pathLength="1" strokeWidth="8.5" className="stroke-[#2a1019]" /><path d={GUIDE[id].path} pathLength="1" strokeWidth="6" className="stroke-tape" /></g>)}
+        {onPick && ids.map((id) => <path key={id} d={GUIDE[id].path} strokeWidth="13" stroke="transparent" pointerEvents="stroke" className="cursor-pointer" onClick={() => onPick(id)} onMouseEnter={() => onLook?.(id)} onMouseLeave={() => onLook?.(null)} />)}
       </g>
     </svg>
   )

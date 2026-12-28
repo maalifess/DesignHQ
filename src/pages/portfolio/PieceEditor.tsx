@@ -104,7 +104,7 @@ export function PieceEditor({ piece, project, position, onClose }: { piece?: Por
               <input ref={files} type="file" accept="image/*" multiple aria-label="Upload pictures" tabIndex={-1} className="sr-only" onChange={(e) => { void upload([...(e.target.files ?? [])]); e.target.value = '' }} />
               <Button size="sm" icon={ImagePlus} busy={uploading > 0} onClick={() => files.current?.click()}>{uploading ? `Uploading ${uploading}` : 'Upload pictures'}</Button></div>
             {form.images.length ? <PictureList images={form.images} setImages={setImages} remove={remove} title={form.title} />
-              : <button type="button" disabled={uploading > 0} onClick={() => files.current?.click()} className={cx('flex min-h-36 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 text-ink-2 hover:border-chalk hover:text-ink', over ? 'border-chalk bg-chalk-soft' : 'border-line-strong/70')}>{uploading ? <LoaderCircle className="size-6 animate-spin" aria-hidden /> : <ImagePlus className="size-6" aria-hidden />}<span className="font-semibold">Add pictures of this piece</span><span className="text-sm">Drop, paste or choose several at once</span></button>}
+              : <button type="button" disabled={uploading > 0} onClick={() => files.current?.click()} className={cx('flex min-h-36 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 text-ink-2 transition-colors duration-200 hover:border-chalk hover:text-ink', over ? 'border-chalk bg-chalk-soft' : 'border-line-strong/70')}>{uploading ? <LoaderCircle className="size-6 animate-spin" aria-hidden /> : <ImagePlus className="size-6" aria-hidden />}<span className="font-semibold">Add pictures of this piece</span><span className="text-sm">Drop, paste or choose several at once</span></button>}
           </section>
           {form.projectId && <FromCollection projectId={form.projectId} chosen={form.images} toggle={(path, alt) => { const had = form.images.find((d) => d.key === path); if (had) remove(had); else setImages((l) => [...l, { key: path, path, alt, from: 'studio' }]) }} />}
           <p className="text-sm text-ink-2">Pictures you save here are copied for your public page, even before you publish it. Your originals stay private.</p>
@@ -127,13 +127,13 @@ function Picture({ d, index, count, title, move, setAlt, remove }: { d: Draft; i
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: d.key })
   const n = `picture ${index + 1}`
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cx('relative min-w-0 rounded-lg border border-line bg-raised p-2', isDragging && 'z-10 shadow-float')}>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cx('relative min-w-0 rounded-xl border border-line bg-raised p-2', isDragging ? 'z-10 shadow-float' : 'shadow-soft')}>
       <div className="relative">
         {d.from === 'saved' ? <PublicImage path={d.path} alt={d.alt || `${title || 'Piece'}, ${n}`} className="aspect-[4/3] w-full rounded bg-sunk object-contain" /> : <StudioImage path={d.path} alt={d.alt || `${title || 'Piece'}, ${n}`} fit="contain" className="aspect-[4/3] w-full rounded bg-sunk" />}
-        {index === 0 && <span className="absolute top-2 left-2 rounded-full bg-wine px-2.5 py-0.5 text-xs font-semibold text-on-wine">Cover</span>}
+        {index === 0 && <span className="pop-in absolute top-2 left-2 rounded-full bg-wine px-2.5 py-0.5 text-xs font-semibold text-on-wine">Cover</span>}
       </div>
       <div className="mt-1 flex items-center justify-between">
-        <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`Reorder ${n}`} title="Drag to reorder" className="inline-flex size-10 cursor-grab touch-none items-center justify-center rounded-md hover:bg-sunk"><GripVertical className="size-4.5" aria-hidden /></button>
+        <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`Reorder ${n}`} title="Drag to reorder" className="inline-flex size-10 cursor-grab touch-none items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90 active:cursor-grabbing"><GripVertical className="size-4.5" aria-hidden /></button>
         <Menu label={`More for ${n}`} items={[index > 0 && { label: 'Use as cover', icon: Star, onSelect: () => move(0) }, index > 0 && { label: 'Move earlier', icon: ArrowLeft, onSelect: () => move(index - 1) }, index < count - 1 && { label: 'Move later', icon: ArrowRight, onSelect: () => move(index + 1) }, { label: 'Remove picture', icon: X, danger: true, onSelect: remove }]} />
       </div>
       <Field label="Describe this picture" className="mt-1"><Input value={d.alt} maxLength={240} placeholder="Read aloud to people who can’t see it" onChange={(e) => setAlt(e.target.value)} /></Field>
@@ -157,8 +157,8 @@ function FromCollection({ projectId, chosen, toggle }: { projectId: string; chos
     <section aria-labelledby="from-col"><h3 id="from-col" className="mb-2 text-sm font-semibold">From the collection</h3>
       <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">{options.map((o) => {
         const on = chosen.some((d) => d.key === o.path)
-        return <li key={o.path} className="min-w-0"><button type="button" aria-pressed={on} onClick={() => toggle(o.path, o.alt)} className={cx('relative block w-full rounded-lg border-2 p-0.5 text-left', on ? 'border-wine' : 'border-transparent hover:border-line-strong')}>
-          <StudioImage path={o.path} alt="" className="aspect-square w-full rounded" />{on && <span className="absolute top-1.5 right-1.5 rounded-full bg-wine p-1 text-on-wine"><Check className="size-3.5" aria-hidden /></span>}<span className="block truncate px-1 py-1 text-xs font-medium">{o.name}</span></button></li>
+        return <li key={o.path} className="min-w-0"><button type="button" aria-pressed={on} onClick={() => toggle(o.path, o.alt)} className={cx('relative block w-full rounded-lg border-2 p-0.5 text-left transition-[border-color,scale] duration-200 active:scale-96', on ? 'border-wine' : 'border-transparent hover:border-line-strong')}>
+          <StudioImage path={o.path} alt="" className="aspect-square w-full rounded" />{on && <span className="pop-in absolute top-1.5 right-1.5 rounded-full bg-wine p-1 text-on-wine"><Check className="size-3.5" aria-hidden /></span>}<span className="block truncate px-1 py-1 text-xs font-medium">{o.name}</span></button></li>
       })}</ul>
     </section>
   )

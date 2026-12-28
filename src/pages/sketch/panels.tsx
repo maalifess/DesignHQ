@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, ImagePlus, Layers2, Lock, LockOpen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { GARMENT_TYPES } from '@/lib/constants'
 import { useProjectMap, useRows } from '@/lib/db'
+import { useGarmentTypes } from '@/lib/garments'
 import { colourName, isHex, uploadImage } from '@/lib/images'
+import { Pill, useGlide } from '@/lib/motion'
 import type { Swatch } from '@/lib/types'
 import { Button, cx, Dialog, Field, IconButton, Input, Menu, ProjectSelect, Segmented, Select, Switch, Textarea } from '@/ui'
 import { isShape, isStroke, type Engine } from './engine'
@@ -13,7 +14,7 @@ import type { Details } from './saver'
 /** Re-renders when the drawing surface changes. */
 export function useEngine(e: Engine) { useSyncExternalStore(e.subscribe, e.snapshot); return e }
 
-const RANGE = 'block h-9 w-full cursor-pointer appearance-none rounded-md bg-transparent [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-line-strong/60 [&::-webkit-slider-thumb]:-mt-1.75 [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-surface [&::-webkit-slider-thumb]:bg-wine [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-line-strong/60 [&::-moz-range-thumb]:size-4.5 [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-surface [&::-moz-range-thumb]:bg-wine'
+const RANGE = 'block h-9 w-full cursor-pointer appearance-none rounded-md bg-transparent [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-line-strong/60 [&::-webkit-slider-thumb]:-mt-1.75 [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-surface [&::-webkit-slider-thumb]:bg-wine [&::-webkit-slider-thumb]:shadow-lift [&::-webkit-slider-thumb]:transition-[scale] [&::-webkit-slider-thumb]:duration-200 active:[&::-webkit-slider-thumb]:scale-118 [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-line-strong/60 [&::-moz-range-thumb]:size-4.5 [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-surface [&::-moz-range-thumb]:bg-wine'
 const Heading = ({ children }: { children: ReactNode }) => <h3 className="mb-2 text-sm font-semibold">{children}</h3>
 export function Slider({ label, value, min, max, onChange, show, bare, className }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void; show: string; bare?: boolean; className?: string }) {
   return (
@@ -29,7 +30,7 @@ export const SizeSlider = ({ engine, bare, className }: { engine: Engine; bare?:
 
 const BASICS: Swatch[] = ['#2a1019', '#5b5560', '#a9a7b4', '#ffffff', '#7a0c26', '#c94f6d', '#e8b7a0', '#c98a5e', '#6b4a3a', '#f5c330', '#3f7a53', '#2f5f8f'].map((hex) => ({ hex, name: colourName(hex) }))
 function Colours({ list, value, onPick }: { list: Swatch[]; value: string; onPick: (hex: string) => void }) {
-  return <div className="-mx-1 flex flex-wrap">{list.map((c, i) => <button key={`${c.hex}${i}`} type="button" title={c.name} aria-label={`Use ${c.name}`} aria-pressed={c.hex.toLowerCase() === value.toLowerCase()} onClick={() => onPick(c.hex)} className="group size-10 rounded-full p-1.5"><span className="block size-full rounded-full border border-ink/20 outline-chalk group-aria-pressed:outline-3 group-aria-pressed:outline-offset-2" style={{ background: c.hex }} /></button>)}</div>
+  return <div className="-mx-1 flex flex-wrap">{list.map((c, i) => <button key={`${c.hex}${i}`} type="button" title={c.name} aria-label={`Use ${c.name}`} aria-pressed={c.hex.toLowerCase() === value.toLowerCase()} onClick={() => onPick(c.hex)} className="group size-10 rounded-full p-1.5"><span className="block size-full rounded-full border border-ink/20 outline-0 outline-offset-0 outline-chalk transition-[scale,outline-width,outline-offset] duration-200 ease-out group-hover:scale-112 group-active:scale-90 group-aria-pressed:outline-3 group-aria-pressed:outline-offset-2" style={{ background: c.hex }} /></button>)}</div>
 }
 function ColourField({ label, value, onChange }: { label: string; value: string; onChange: (hex: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
@@ -78,11 +79,11 @@ function LayerRow({ engine, layer, index }: { engine: Engine; layer: Layer; inde
   useEffect(() => { if (renaming) input.current?.select() }, [renaming])
   const done = () => { const v = name?.trim(); if (v && v !== layer.name) engine.editLayer(layer.id, { name: v.slice(0, 60) }); setName(null) }
   return (
-    <li className={cx('rounded-lg border', active ? 'border-chalk bg-chalk-soft/50' : 'border-transparent')}>
+    <li data-flip={layer.id} className={cx('rounded-lg border transition-colors duration-200', active ? 'border-chalk bg-chalk-soft/50' : 'border-transparent')}>
       <div className="flex items-center">
         <IconButton icon={layer.visible ? Eye : EyeOff} label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`} onClick={() => engine.editLayer(layer.id, { visible: !layer.visible })} className={cx(!layer.visible && 'text-ink-2')} />
         {renaming ? <input ref={input} aria-label="Layer name" value={name} onChange={(e) => setName(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { e.stopPropagation(); setName(null) } }} className="control mx-1 my-1 min-w-0 flex-1" />
-          : <button type="button" aria-pressed={active} aria-label={`Draw on ${layer.name}`} onClick={() => engine.set({ layerId: layer.id })} onDoubleClick={() => setName(layer.name)} className={cx('flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left', !layer.visible && 'opacity-60')}><Thumb engine={engine} layer={layer} /><span className="min-w-0 flex-1 truncate font-medium">{layer.name}</span>{layer.locked && <Lock className="size-3.5 shrink-0 text-ink-2" aria-label="Locked" />}</button>}
+          : <button type="button" aria-pressed={active} aria-label={`Draw on ${layer.name}`} onClick={() => engine.set({ layerId: layer.id })} onDoubleClick={() => setName(layer.name)} className={cx('flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left transition-opacity duration-200', !layer.visible && 'opacity-60')}><Thumb engine={engine} layer={layer} /><span className="min-w-0 flex-1 truncate font-medium">{layer.name}</span>{layer.locked && <Lock className="pop-in size-3.5 shrink-0 text-ink-2" aria-label="Locked" />}</button>}
         <Menu label={`More for ${layer.name}`} items={[
           { label: 'Rename', icon: Pencil, onSelect: () => setName(layer.name) },
           { label: layer.locked ? 'Unlock' : 'Lock', icon: layer.locked ? LockOpen : Lock, onSelect: () => engine.editLayer(layer.id, { locked: !layer.locked }) },
@@ -91,7 +92,7 @@ function LayerRow({ engine, layer, index }: { engine: Engine; layer: Layer; inde
           { label: 'Delete layer', icon: Trash2, danger: true, onSelect: () => engine.removeLayer(layer.id) },
         ]} />
       </div>
-      {active && <div className="flex items-end gap-1 px-2 pb-1.5">
+      {active && <div className="fade-in flex items-end gap-1 px-2 pb-1.5">
         <Slider className="flex-1" label="Layer strength" min={0} max={100} value={Math.round(layer.opacity * 100)} show={`${Math.round(layer.opacity * 100)}%`} onChange={(v) => engine.editLayer(layer.id, { opacity: v / 100 }, `opacity-${layer.id}`)} />
         <IconButton icon={ArrowUp} label="Move layer up" disabled={top} onClick={() => engine.moveLayer(layer.id, 1)} /><IconButton icon={ArrowDown} label="Move layer down" disabled={index === 0} onClick={() => engine.moveLayer(layer.id, -1)} />
       </div>}
@@ -102,18 +103,18 @@ export function LayersPanel({ engine }: { engine: Engine }) {
   useEngine(engine)
   const [busy, setBusy] = useState(false)
   const file = useRef<HTMLInputElement>(null)
-  const { doc } = engine, empty = doc.layers.every((l) => !l.items.length)
+  const { doc } = engine, empty = doc.layers.every((l) => !l.items.length), glide = useGlide<HTMLOListElement>()
   const addPicture = async (f?: File) => { if (!f) return; setBusy(true); const up = await uploadImage(f, 'sketches'); if (up) await engine.addPicture(up.path); setBusy(false) }
   return (
     <div className="space-y-5">
       <div>
         <div className="mb-3 flex flex-wrap gap-2"><Button size="sm" icon={Plus} onClick={() => engine.addLayer(newLayer(`Layer ${doc.layers.length + 1}`))}>Add layer</Button><Button size="sm" icon={ImagePlus} busy={busy} onClick={() => file.current?.click()}>Add picture</Button></div>
         <input ref={file} type="file" accept="image/*" aria-label="Picture for a new layer" tabIndex={-1} className="sr-only" onChange={(e) => { void addPicture(e.target.files?.[0]); e.target.value = '' }} />
-        <ol className="space-y-0.5" aria-label="Layers, top first">{doc.layers.map((l, i) => <LayerRow key={l.id} engine={engine} layer={l} index={i} />).reverse()}</ol>
+        <ol ref={glide} className="relative space-y-0.5" aria-label="Layers, top first">{doc.layers.map((l, i) => <LayerRow key={l.id} engine={engine} layer={l} index={i} />).reverse()}</ol>
       </div>
       <div className="space-y-3 border-t border-line pt-4">
         <Field label="Figure guide"><Select value={doc.guide ?? ''} onChange={(e) => engine.change({ ...doc, guide: (e.target.value || null) as GuideId | null, guideVisible: true })}><option value="">No guide</option>{GUIDE_IDS.map((g) => <option key={g} value={g}>{GUIDES[g].name}</option>)}</Select></Field>
-        {doc.guide && <Switch label="Show the guide" checked={doc.guideVisible} onChange={(guideVisible) => engine.change({ ...doc, guideVisible })} />}
+        {doc.guide && <div className="fade-in"><Switch label="Show the guide" checked={doc.guideVisible} onChange={(guideVisible) => engine.change({ ...doc, guideVisible })} /></div>}
         <div><Heading>Paper colour</Heading><ColourField label="Paper colour" value={doc.background} onChange={(background) => engine.change({ ...engine.doc, background }, 'paper')} /></div>
         {empty && <Field label="Paper shape"><Select value={(Object.keys(PAPERS) as PaperId[]).find((p) => PAPERS[p][0] === doc.width && PAPERS[p][1] === doc.height) ?? ''} onChange={(e) => { const [width, height] = PAPERS[e.target.value as PaperId]; engine.change({ ...doc, width, height }) }}><PaperOptions /></Select></Field>}
       </div>
@@ -123,9 +124,10 @@ export function LayersPanel({ engine }: { engine: Engine }) {
 const PaperOptions = () => <><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></>
 
 export function DetailsPanel({ details, onChange, onTrash }: { details: Details; onChange: (d: Partial<Details>) => void; onTrash?: () => void }) {
+  const garments = useGarmentTypes()
   const { rows } = useRows('looks')
   const looks = rows.filter((l) => l.project_id === details.project_id || l.id === details.look_id)
-  const types = details.garment_type && !GARMENT_TYPES.includes(details.garment_type) ? [details.garment_type, ...GARMENT_TYPES] : GARMENT_TYPES
+  const types = details.garment_type && !garments.includes(details.garment_type) ? [details.garment_type, ...garments] : garments
   return (
     <div className="space-y-4">
       <Field label="Title"><Input value={details.title} maxLength={200} placeholder="Untitled sketch" onChange={(e) => onChange({ title: e.target.value })} /></Field>
@@ -147,10 +149,11 @@ export function StartDialog({ onStart, onClose }: { onStart: (paper: PaperId, gu
       <Heading>Paper</Heading>
       <Segmented label="Paper" value={paper} onChange={setPaper} options={[{ value: 'portrait', label: 'Portrait' }, { value: 'landscape', label: 'Landscape' }, { value: 'square', label: 'Square' }]} className="mb-5 w-fit" />
       <Heading>Figure to draw over</Heading>
-      <div role="group" aria-label="Figure to draw over" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <div role="group" aria-label="Figure to draw over" className="relative isolate grid grid-cols-3 gap-2 sm:grid-cols-6">
+        <Pill on="[aria-pressed=true]" className="-z-1 rounded-xl border-2 border-wine bg-blush/45" />
         {[null, ...GUIDE_IDS].map((g) => (
-          <button key={g ?? 'none'} type="button" aria-pressed={guide === g} onClick={() => setGuide(g)} className={cx('flex flex-col items-center rounded-lg border-2 bg-surface pb-2 text-sm font-semibold transition-colors', guide === g ? 'border-wine text-accent' : 'border-line hover:border-line-strong')}>
-            <span className="flex h-36 w-full items-center justify-center text-chalk sm:h-44">{g && <svg viewBox="-240 60 480 1480" className="h-full py-2" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{GUIDES[g].outline.map((d, i) => <path key={i} d={d} />)}</svg>}</span>
+          <button key={g ?? 'none'} type="button" aria-pressed={guide === g} onClick={() => setGuide(g)} className={cx('group flex flex-col items-center rounded-xl border-2 pb-2 text-sm font-semibold transition-colors duration-200', guide === g ? 'border-transparent text-accent' : 'border-line hover:border-line-strong')}>
+            <span className="flex h-36 w-full items-center justify-center text-chalk sm:h-44">{g && <svg viewBox="-240 60 480 1480" className="h-full py-2 transition-[scale] duration-350 ease-out group-hover:scale-104" fill="none" stroke="currentColor" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{GUIDES[g].outline.map((d, i) => <path key={i} d={d} pathLength="1" className="draw-in" style={{ animationDelay: `${120 + i * 45}ms` }} />)}</svg>}</span>
             {g ? GUIDES[g].name : 'Blank'}
           </button>
         ))}
@@ -189,5 +192,5 @@ export function ExportDialog({ hasGuide, onExport, onClose }: { hasGuide: boolea
   )
 }
 export function KeysDialog({ keys, onClose }: { keys: [string, string][]; onClose: () => void }) {
-  return <Dialog open onClose={onClose} title="Keyboard shortcuts" size="md"><dl className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">{keys.map(([k, what]) => <div key={what} className="flex items-center justify-between gap-3"><dt>{what}</dt><dd><kbd className="rounded bg-sunk px-2 py-0.5 text-sm font-semibold whitespace-nowrap">{k}</kbd></dd></div>)}</dl></Dialog>
+  return <Dialog open onClose={onClose} title="Keyboard shortcuts" size="md"><dl className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">{keys.map(([k, what]) => <div key={what} className="flex items-center justify-between gap-3"><dt>{what}</dt><dd><kbd className="rounded-md border border-line bg-sunk px-2 py-0.5 text-sm font-semibold whitespace-nowrap shadow-[0_1px_0_var(--line-strong)]">{k}</kbd></dd></div>)}</dl></Dialog>
 }

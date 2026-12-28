@@ -1,12 +1,15 @@
 // Things the three planner views share: how each kind of item looks, and the task and event dialogs.
-import { CalendarDays, Check, Flag, GraduationCap, ListChecks, Ruler, Trash2 } from 'lucide-react'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { defaultDropAnimationSideEffects, type DropAnimation } from '@dnd-kit/core'
+import { CalendarDays, Flag, GraduationCap, ListChecks, Ruler, Trash2 } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { EVENT_KIND, TASK_STATUS } from '@/lib/constants'
 import { between, createRow, queryClient, refresh, restoreRow, trashRow, updateRow, useRows, type TrashableTable } from '@/lib/db'
 import { formatDay, plural, today } from '@/lib/format'
+import { calm } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import type { EventKind, Project, StudioEvent, Task, TaskStatus } from '@/lib/types'
 import { Button, cx, Dialog, Field, HangerIcon, Input, ProjectSelect, Segmented, Select, Switch, Textarea, type Icon } from '@/ui'
+export { Struck } from '@/pages/collection/moving'
 import { isDay, MAX_REPEAT, repeatWeekly } from './calendar'
 
 export const STATUSES: TaskStatus[] = ['todo', 'doing', 'done']
@@ -31,7 +34,54 @@ export function download(name: string, text: string, type: string) {
   document.body.append(a); a.click(); a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
+export const LIST = 'divide-y divide-line rounded-2xl border border-line bg-surface shadow-soft *:bg-surface *:first:rounded-t-[15px] *:last:rounded-b-[15px]'
 export const projectColour = (p: Project | undefined) => p?.palette?.find((s) => /^#[0-9a-f]{3,8}$/i.test(s.hex))?.hex ?? null
+
+// ── Movement ──
+const OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'
+/** Keeps something just ticked where it was for a moment, so the tick can be seen before it moves on. The map holds it as it was. */
+export function useHold<T>(leaving?: (id: string) => void) {
+  const [held, setHeld] = useState<ReadonlyMap<string, T>>(new Map())
+  const hold = (id: string, was: T) => {
+    if (calm() || held.has(id)) return
+    setHeld((h) => new Map(h).set(id, was))
+    setTimeout(() => { leaving?.(id); setHeld((h) => { const n = new Map(h); n.delete(id); return n }) }, 560)
+  }
+  return [held, hold] as const
+}
+/** Slides in from the side she is heading for whenever `at` (a day or month) moves on. */
+export function useSlide<T extends HTMLElement>(at: string, by: number) {
+  const ref = useRef<T>(null), was = useRef(at)
+  useLayoutEffect(() => {
+    const way = at > was.current ? by : at < was.current ? -by : 0
+    was.current = at
+    if (way && !calm()) ref.current?.animate([{ opacity: 0, translate: `${way}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 340, easing: OUT })
+  }, [at, by])
+  return ref
+}
+/** A lifeless copy slides out while useSlide brings in what replaces it. Call just before the change; the parent should be `relative` and clip. */
+export function slideAway(el: HTMLElement | null, by: number) {
+  if (!el || calm()) return
+  el.parentElement?.querySelector('[data-left]')?.remove()
+  const copy = el.cloneNode(true) as HTMLElement
+  copy.inert = true; copy.ariaHidden = 'true'; copy.dataset.left = ''
+  copy.querySelectorAll('[data-day]').forEach((n) => n.removeAttribute('data-day'))
+  copy.style.cssText = 'position:absolute;inset:0 0 auto'
+  el.after(copy)
+  copy.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${by}px 0` }], { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' })
+  setTimeout(() => copy.remove(), 200)
+}
+// What is let go travels to its place, straightening up on the way.
+const DROP: DropAnimation = {
+  duration: 280, easing: OUT,
+  sideEffects: (d) => {
+    d.dragOverlay.node.querySelector('[data-held]')?.animate([{ rotate: '1.5deg', scale: '1.03' }, { rotate: '0deg', scale: '1', boxShadow: getComputedStyle(d.active.node).boxShadow }], { duration: 280, easing: OUT, fill: 'forwards' })
+    return defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } } })(d)
+  },
+}
+export const dropAnimation = () => (calm() ? null : DROP)
+/** What follows the pointer while something is dragged. The outer box stays square, because that is what gets measured. */
+export const Held = ({ className, children }: { className: string; children: ReactNode }) => <div><div data-held className={cx('scale-103 rotate-[1.5deg] cursor-grabbing shadow-float transition-[scale,rotate] duration-200 ease-out starting:scale-100 starting:rotate-0', className)}>{children}</div></div>
 
 /** Several rows at once, with one message and one Undo. */
 export async function trashMany(table: TrashableTable, ids: string[], what: string): Promise<number> {
@@ -58,7 +108,10 @@ export async function moveTask(tasks: Task[], task: Task, status: TaskStatus) {
 export function DoneButton({ done, title, onClick, className }: { done: boolean; title: string; onClick: () => void; className?: string }) {
   return (
     <button type="button" role="checkbox" aria-checked={done} aria-label={`Done: ${title}`} title={done ? 'Mark as not done' : 'Mark as done'} onClick={onClick} className={cx('group/tick inline-flex size-10 shrink-0 items-center justify-center', className)}>
-      <span className={cx('flex size-5 items-center justify-center rounded-full border-2 transition-colors', done ? 'border-good bg-good text-surface' : 'border-line-strong text-transparent group-hover/tick:border-good group-hover/tick:text-good')}><Check className="size-3" strokeWidth={3.5} aria-hidden /></span>
+      <span className={cx('relative isolate flex size-5 items-center justify-center rounded-full border-2 transition-[border-color,color,scale] duration-200 group-active/tick:scale-85', done ? 'border-good text-surface' : 'border-line-strong text-good group-hover/tick:border-good')}>
+        <span className={cx('absolute -inset-0.5 -z-1 rounded-full bg-good transition-[scale,opacity] duration-350 ease-spring', !done && 'scale-25 opacity-0')} />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" className="size-3" aria-hidden><path d="m4 12.5 5.5 5.5L20 6.5" pathLength={1} strokeDasharray="1 2" className={cx('transition-[stroke-dashoffset] duration-300 ease-out', done ? 'delay-100 [stroke-dashoffset:0]' : '[stroke-dashoffset:1.12] group-hover/tick:[stroke-dashoffset:0]')} /></svg>
+      </span>
     </button>
   )
 }
@@ -138,9 +191,9 @@ export function EventDialog({ event, onClose, onSaved, onTask }: { event: EventD
         <Field label="What is it?" error={errors.title} className="sm:col-span-2"><Input autoFocus={!old} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} placeholder={{ deadline: 'Final submission', class: 'Draping', fitting: 'Second fitting', event: 'Graduate show' }[kind]} /></Field>
         <Field label="Date" error={errors.day}><Input type="date" max="9999-12-31" value={day} onChange={(e) => setDay(e.target.value)} /></Field>
         <Field label="Time" optional><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
-        {!old && kind === 'class' && <div className="space-y-4 rounded-lg bg-sunk/60 p-4 sm:col-span-2">
+        {!old && kind === 'class' && <div className="enter space-y-4 rounded-xl bg-sunk/60 p-4 sm:col-span-2">
           <Switch label="Repeat every week" checked={repeat} onChange={setRepeat} />
-          {repeat && <Field label="How many weeks" error={errors.weeks} hint={days.length > 1 ? `Adds ${days.length} classes, from ${formatDay(days[0], { weekday: true })} to ${formatDay(days.at(-1), { weekday: true })}. Each one can be moved or deleted by itself.` : `Up to ${MAX_REPEAT}.`}><Input type="number" inputMode="numeric" min={2} max={MAX_REPEAT} step={1} value={weeks} onChange={(e) => setWeeks(e.target.value)} className="max-w-28" /></Field>}
+          {repeat && <Field className="enter" label="How many weeks" error={errors.weeks} hint={days.length > 1 ? `Adds ${days.length} classes, from ${formatDay(days[0], { weekday: true })} to ${formatDay(days.at(-1), { weekday: true })}. Each one can be moved or deleted by itself.` : `Up to ${MAX_REPEAT}.`}><Input type="number" inputMode="numeric" min={2} max={MAX_REPEAT} step={1} value={weeks} onChange={(e) => setWeeks(e.target.value)} className="max-w-28" /></Field>}
         </div>}
         <Field label="Collection" optional className="sm:col-span-2"><ProjectSelect value={project} onChange={setProject} /></Field>
         <Field label="Details" optional className="sm:col-span-2"><Textarea rows={3} value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Room, what to bring, who's coming" /></Field>

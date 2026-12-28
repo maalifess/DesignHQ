@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useAuth, useProfile } from '@/lib/auth'
 import { useRows } from '@/lib/db'
+import { useHangIn } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { explain, supabase } from '@/lib/supabase'
 import { ErrorState, HangerIcon, LinkButton, Spinner } from '@/ui'
@@ -30,11 +31,12 @@ function Published() {
 }
 function Closed() {
   useTitle('Portfolio')
+  const hanger = useHangIn<HTMLSpanElement>()
   return (
-    <main className="marking-paper flex min-h-dvh flex-col items-center justify-center px-6 text-center">
-      <HangerIcon className="w-24 text-accent" />
-      <h1 className="mt-6 max-w-lg font-display text-4xl leading-tight font-bold sm:text-5xl">This portfolio isn’t open right now</h1>
-      <p className="mt-4 max-w-md text-lg text-ink-2">It may have been taken down for a while, or the address may have a typo. Check the link with the person who sent it to you.</p>
+    <main className="sway-host marking-paper flex min-h-dvh flex-col items-center justify-center px-6 text-center">
+      <span className="hang-in"><span ref={hanger} data-sway="12" className="sway block"><HangerIcon className="w-24 text-accent" /></span></span>
+      <h1 className="enter mt-6 [animation-delay:120ms] max-w-lg font-display text-4xl leading-tight font-bold sm:text-5xl">This portfolio isn’t open right now</h1>
+      <p className="enter mt-4 max-w-md text-lg text-ink-2 [animation-delay:200ms]">It may have been taken down for a while, or the address may have a typo. Check the link with the person who sent it to you.</p>
     </main>
   )
 }

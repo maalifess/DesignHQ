@@ -1,10 +1,10 @@
 import { Monitor, Moon, Sun } from 'lucide-react'
 import { useProfile } from '@/lib/auth'
+import { CURRENCIES } from '@/lib/constants'
 import { measure, money } from '@/lib/format'
 import { useTheme } from '@/lib/theme'
-import { ErrorState, Field, Panel, Segmented, Select, Skeleton } from '@/ui'
+import { ErrorState, Field, LinkButton, Panel, Segmented, Select, Skeleton } from '@/ui'
 
-const CURRENCIES: [code: string, name: string][] = [['PKR', 'Pakistani rupee'], ['AED', 'UAE dirham'], ['AUD', 'Australian dollar'], ['BDT', 'Bangladeshi taka'], ['CAD', 'Canadian dollar'], ['CNY', 'Chinese yuan'], ['EUR', 'Euro'], ['GBP', 'British pound'], ['INR', 'Indian rupee'], ['JPY', 'Japanese yen'], ['QAR', 'Qatari riyal'], ['SAR', 'Saudi riyal'], ['TRY', 'Turkish lira'], ['USD', 'US dollar']]
 export function Preferences() {
   const theme = useTheme()
   const { profile, loading, save, units, currency } = useProfile()
@@ -16,6 +16,7 @@ export function Preferences() {
       <Choice title="Measurements" note={`A 64 cm waist reads ${measure(64, units)}.`}><Segmented label="Measurements" value={units} onChange={(v) => void save({ units: v })} options={[{ value: 'cm', label: 'Centimetres' }, { value: 'in', label: 'Inches' }]} /></Choice>
       <Choice title="Week starts on" note="Used by the planner."><Segmented label="Week starts on" value={String(profile.week_starts_on) as '0' | '1' | '6'} onChange={(v) => void save({ week_starts_on: Number(v) })} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }, { value: '6', label: 'Saturday' }]} /></Choice>
       <div className="py-4"><Field label="Currency" hint={`Prices and budgets look like ${money(1250, currency)}. Changing this does not convert amounts you have already entered.`} className="max-w-sm"><Select value={currency} onChange={(e) => void save({ currency: e.target.value })}>{!CURRENCIES.some(([c]) => c === currency) && <option value={currency}>{currency}</option>}{CURRENCIES.map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}</Select></Field></div>
+      <Choice title="Welcome questions" note="Your colours, what you make, your weekly goal and the rest."><LinkButton to="/welcome">Answer them again</LinkButton></Choice>
     </Panel>
   )
 }

@@ -30,9 +30,9 @@ export function parseBudget(text: string): number | null | undefined {
 
 function CollectionForm({ onClose, project, onSaved }: Omit<Props, 'open'>) {
   const go = useNavigate()
-  const { currency } = useProfile()
+  const { currency, about } = useProfile()
   const [form, setForm] = useState(() => ({
-    title: project?.title ?? '', category: project?.category ?? (project ? '' : 'Collection'), season: project?.season ?? '',
+    title: project?.title ?? '', category: project?.category ?? (project ? '' : about.level === 'studying' ? 'Assignment' : 'Collection'), season: project?.season ?? '',
     due: project?.due_on ?? '', budget: project?.budget == null ? '' : String(project.budget), description: project?.description ?? '',
   }))
   const [cover, setCover] = useState(project?.cover_path ?? null)
@@ -101,7 +101,9 @@ function CollectionForm({ onClose, project, onSaved }: Omit<Props, 'open'>) {
     onClose()
   }
 
-  const fresh = found.filter((c) => !palette.some((p) => p.hex.toLowerCase() === c.hex.toLowerCase()))
+  const has = (c: Swatch) => palette.some((p) => p.hex.toLowerCase() === c.hex.toLowerCase())
+  const mine = (about.palette ?? []).filter((c) => !has(c))
+  const fresh = found.filter((c) => !has(c))
   return (
     <Dialog open onClose={() => void close()} title={project ? 'Edit collection' : 'New collection'} size="lg" onSubmit={() => void submit()}
       footer={<><Button onClick={() => void close()}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>{project ? 'Save collection' : 'Add collection'}</Button></>}>
@@ -129,24 +131,27 @@ function CollectionForm({ onClose, project, onSaved }: Omit<Props, 'open'>) {
           <div><p aria-hidden className="font-semibold">Palette</p>{!palette.length && <p className="text-sm text-ink-2">Without a cover picture, these colours become the garment on the rail.</p>}</div>
           <Button size="sm" icon={Plus} className="min-h-10" onClick={() => changePalette((p) => { const hex = NEW_COLOURS.find((h) => !p.some((c) => c.hex === h)) ?? '#a9a7b4'; return [...p, withId({ hex, name: colourName(hex) })] })}>Add colour</Button>
         </div>
-        {fresh.length > 0 && (
-          <div className="mt-3 rounded-lg bg-chalk-soft p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Colours in your cover picture</p><Button size="sm" variant="ghost" className="min-h-10 text-chalk" onClick={() => changePalette((p) => [...p, ...fresh.map(withId)])}>Add all {fresh.length}</Button></div>
-            <div className="mt-2 flex flex-wrap gap-2">{fresh.map((c) => <button key={c.hex} type="button" onClick={() => changePalette((p) => [...p, withId(c)])} aria-label={`Add ${c.name}, ${c.hex}`} title={`Add ${c.name}`} className="size-10 rounded-md border border-ink/15" style={{ background: c.hex }} />)}</div>
-          </div>
-        )}
+        {mine.length > 0 && <Offer title="Your colours" colours={mine} add={(list) => changePalette((p) => [...p, ...list.map(withId)])} />}
+        {fresh.length > 0 && <Offer title="Colours in your cover picture" colours={fresh} add={(list) => changePalette((p) => [...p, ...list.map(withId)])} />}
         {palette.length > 0 && <ul className="mt-3 grid gap-2 sm:grid-cols-2">{palette.map((c) => <ColourRow key={c.id} colour={c} onChange={(patch) => changePalette((p) => p.map((x) => (x.id === c.id ? { ...x, ...patch } : x)))} onRemove={() => changePalette((p) => p.filter((x) => x.id !== c.id))} />)}</ul>}
       </fieldset>
     </Dialog>
   )
 }
 
+const Offer = ({ title, colours, add }: { title: string; colours: Swatch[]; add: (list: Swatch[]) => void }) => (
+  <div className="enter mt-3 rounded-xl bg-chalk-soft p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{title}</p><Button size="sm" variant="ghost" className="min-h-10 text-chalk" onClick={() => add(colours)}>Add {colours.length > 1 ? `all ${colours.length}` : 'it'}</Button></div>
+    <div className="mt-2 flex flex-wrap gap-2">{colours.map((c) => <button key={c.hex} type="button" onClick={() => add([c])} aria-label={`Add ${c.name}, ${c.hex}`} title={`Add ${c.name}`} className="pop-in size-10 rounded-lg border border-ink/15 transition-[scale,rotate] duration-250 ease-spring hover:scale-112 hover:-rotate-6 active:scale-92" style={{ background: c.hex }} />)}</div>
+  </div>
+)
+
 function ColourRow({ colour, onChange, onRemove }: { colour: Colour; onChange: (patch: Partial<Swatch>) => void; onRemove: () => void }) {
   // The name follows the colour until she types her own.
   const recolour = (hex: string) => onChange(!colour.name.trim() || colour.name === colourName(colour.hex) ? { hex, name: colourName(hex) } : { hex })
   const name = colour.name || 'colour'
   return (
-    <li className="flex min-w-0 items-center gap-2">
+    <li className="enter flex min-w-0 items-center gap-2">
       <span className="relative size-10 shrink-0 rounded-md border border-ink/15 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-chalk" style={{ background: isHex(colour.hex) ? colour.hex : undefined }}><input type="color" value={isHex(colour.hex) ? colour.hex : '#000000'} onChange={(e) => recolour(e.target.value)} aria-label={`Change ${name}`} className="absolute inset-0 size-full cursor-pointer opacity-0" /></span>
       <input className="control min-w-0 flex-1" maxLength={60} value={colour.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Colour name" placeholder="Colour name" />
       <IconButton icon={X} label={`Remove ${name}`} onClick={onRemove} />

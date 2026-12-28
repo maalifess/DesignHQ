@@ -12,6 +12,8 @@
   --chalk: #2f5f8f; --chalk-soft: #dbe7f3; --tape: #f5c330; --tape-soft: #fcefc0; --tape-ink: #5c4300;
   --good: #1f6b4a; --good-soft: #d9efe4; --bad: #b3261e; --bad-soft: #fbe0dd;
   --rail-hi: #f6f7fa; --rail-lo: #8d92a1; --shade: 42 16 25; --marks: rgb(42 16 25 / 0.13);
+  --glow: rgb(122 12 38 / 0.085); --glow-2: rgb(47 95 143 / 0.07); --rim: rgb(255 255 255 / 0.9); --veil: rgb(42 10 20 / 0.42);
+  --velvet: linear-gradient(168deg, #8d1433 0%, #740c26 45%, #59071b 100%);
   color-scheme: light;
 }
 html[data-theme='dark'] {
@@ -21,6 +23,8 @@ html[data-theme='dark'] {
   --chalk: #a3cbee; --chalk-soft: #1f3448; --tape: #f5c330; --tape-soft: #4a3a0c; --tape-ink: #ffe08a;
   --good: #86d9b2; --good-soft: #14382a; --bad: #ff9d94; --bad-soft: #4d1816;
   --rail-hi: #b9bdc9; --rail-lo: #555a69; --shade: 0 0 0; --marks: rgb(248 235 239 / 0.12);
+  --glow: rgb(165 26 60 / 0.2); --glow-2: rgb(192 80 112 / 0.09); --rim: rgb(255 235 240 / 0.07); --veil: rgb(13 4 7 / 0.66);
+  --velvet: linear-gradient(168deg, #5e1026 0%, #470a1b 45%, #300611 100%);
   color-scheme: dark;
 }
 @theme inline {
@@ -32,6 +36,8 @@ html[data-theme='dark'] {
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-display: 'Rufina', Georgia, serif;
   --shadow-lift: 0 1px 2px rgb(var(--shade) / 0.08), 0 10px 24px -12px rgb(var(--shade) / 0.28);
+  --shadow-soft: inset 0 1px 0 var(--rim), 0 1px 2px rgb(var(--shade) / 0.05), 0 14px 30px -24px rgb(var(--shade) / 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --shadow-float: 0 2px 6px rgb(var(--shade) / 0.12), 0 28px 60px -20px rgb(var(--shade) / 0.45);
 }
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
@@ -39,6 +45,7 @@ html[data-theme='dark'] {
 @layer base {
   html { font-size: 16px; -webkit-text-size-adjust: 100%; }
   body { @apply bg-paper font-sans text-ink antialiased; font-size: 0.9375rem; line-height: 1.5; min-height: 100dvh; }
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(58rem 40rem at 96% -8%, var(--glow), transparent 68%), radial-gradient(46rem 36rem at 22% 108%, var(--glow-2), transparent 70%); }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   button, [role='button'], label[for], select, summary { cursor: pointer; }
@@ -47,17 +54,40 @@ html[data-theme='dark'] {
   ::selection { background: var(--tape); color: #2a1019; }
   * { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
   dialog { color: inherit; }
+  /* iPhones zoom the whole page in on any field with smaller text than this. */
+  @media (pointer: coarse) { input, select, textarea { font-size: 1rem; } }
 }
 @layer components {
   /* Marking paper: small dots on a grid. For work surfaces only (canvases, boards, the rail). */
+  /* Tick boxes, with a tick that springs in. */
+  input[type='checkbox']:where(:not([role='switch'])) { appearance: none; display: inline-grid; place-content: center; flex-shrink: 0; width: 1.25rem; height: 1.25rem; border: 2px solid var(--line-strong); border-radius: 6px; background: var(--surface); cursor: pointer; transition: background-color 0.18s, border-color 0.18s, scale 0.18s var(--ease-out); }
+  input[type='checkbox']:where(:not([role='switch']))::before { content: ''; width: 0.75rem; height: 0.75rem; background: var(--on-wine); clip-path: polygon(14% 47%, 0 61%, 38% 98%, 100% 24%, 85% 10%, 37% 69%); scale: 0; rotate: -20deg; transition: scale 0.28s var(--ease-spring), rotate 0.28s var(--ease-spring); }
+  input[type='checkbox']:where(:not([role='switch'])):hover { border-color: var(--wine); } input[type='checkbox']:where(:not([role='switch'])):active { scale: 0.88; }
+  input[type='checkbox']:where(:not([role='switch'])):checked { background: var(--wine); border-color: var(--wine); } input[type='checkbox']:where(:not([role='switch'])):checked::before { scale: 1; rotate: 0deg; }
   .marking-paper {
     background-size: 28px 28px;
     background-image: radial-gradient(circle at 14px 14px, var(--marks) 1.1px, transparent 1.6px);
   }
   .control {
-    @apply w-full rounded-md border border-line-strong/70 bg-surface px-3 text-ink transition-colors placeholder:text-ink-2/70 hover:border-line-strong focus:border-chalk focus:outline-2 focus:outline-offset-0 focus:outline-chalk disabled:opacity-60;
+    @apply w-full rounded-md border border-line-strong/70 bg-surface px-3 text-ink transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-ink-2/70 hover:border-line-strong focus:border-chalk focus:outline-2 focus:outline-offset-0 focus:outline-chalk focus:shadow-[0_0_0_5px_color-mix(in_srgb,var(--chalk)_16%,transparent)] disabled:opacity-60;
     min-height: 2.625rem;
   }
+  /* Cloth: soft folds and a turned hem over whatever fills it. */
+  .drape { position: relative; }
+  .drape::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0.2), transparent 9% 20%, rgb(255 255 255 / 0.13) 27%, transparent 36% 47%, rgb(0 0 0 / 0.1) 55%, transparent 63% 71%, rgb(255 255 255 / 0.1) 79%, transparent 89%, rgb(0 0 0 / 0.2)), linear-gradient(0deg, rgb(0 0 0 / 0.17), transparent 1.8%, rgb(255 255 255 / 0.1) 2%, transparent 7%), linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent 22%); }
+  /* Frosted glass, for things that float over the page. */
+  .glass { background: color-mix(in srgb, var(--paper) 74%, transparent); backdrop-filter: blur(18px) saturate(170%); }
+  .btn-wine { background: linear-gradient(180deg, color-mix(in srgb, var(--wine) 86%, #ff8fa8) 0%, var(--wine) 55%, color-mix(in srgb, var(--wine) 88%, #000) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(var(--shade) / 0.25); }
+  .btn-wine:not(:disabled):hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), 0 6px 18px -6px color-mix(in srgb, var(--wine) 70%, transparent); }
+  /* A slider that is a tape measure with a button for a handle. */
+  .tape-range { appearance: none; width: 100%; height: 2.5rem; background: linear-gradient(90deg, var(--tape) var(--at), var(--sunk) var(--at)) center / 100% 1rem no-repeat; border-radius: 3px; cursor: grab; position: relative; }
+  .tape-range::-webkit-slider-runnable-track { height: 1rem; background: repeating-linear-gradient(90deg, rgb(42 16 25 / 0.5) 0 1px, transparent 1px 2.5%) 0 0 / 100% 45% no-repeat; }
+  .tape-range::-moz-range-track { height: 1rem; background: repeating-linear-gradient(90deg, rgb(42 16 25 / 0.5) 0 1px, transparent 1px 2.5%) 0 0 / 100% 45% no-repeat; }
+  .tape-range::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; margin-top: -0.5rem; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--wine) 75%, #000); background: radial-gradient(circle at 38% 38%, #fff 2px, transparent 2.6px), radial-gradient(circle at 62% 38%, #fff 2px, transparent 2.6px), radial-gradient(circle at 38% 62%, #fff 2px, transparent 2.6px), radial-gradient(circle at 62% 62%, #fff 2px, transparent 2.6px), var(--wine); box-shadow: var(--shadow-lift); transition: scale 0.2s var(--ease-spring); }
+  .tape-range::-moz-range-thumb { width: 2rem; height: 2rem; box-sizing: border-box; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--wine) 75%, #000); background: radial-gradient(circle at 38% 38%, #fff 2px, transparent 2.6px), radial-gradient(circle at 62% 38%, #fff 2px, transparent 2.6px), radial-gradient(circle at 38% 62%, #fff 2px, transparent 2.6px), radial-gradient(circle at 62% 62%, #fff 2px, transparent 2.6px), var(--wine); }
+  .tape-range:active { cursor: grabbing; } .tape-range:active::-webkit-slider-thumb { scale: 1.12; }
+  /* A line of hand stitching. */
+  .stitched::after { content: ''; position: absolute; inset-block: 0; right: 6px; width: 1.5px; pointer-events: none; background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.3) 0 7px, transparent 7px 13px); }
   .garment { clip-path: polygon(39% 0, 61% 0, 66% 3.5%, 100% 13%, 100% 100%, 0 100%, 0 13%, 34% 3.5%); }
   .rich-text { @apply leading-relaxed; }
   .rich-text h1 { @apply mt-5 mb-2 font-display text-2xl font-bold; } .rich-text h2 { @apply mt-5 mb-1.5 font-display text-xl font-bold; } .rich-text h3 { @apply mt-4 mb-1 font-semibold; }
@@ -67,10 +97,60 @@ html[data-theme='dark'] {
   .rich-text ul[data-type='taskList'] { @apply list-none pl-0; } .rich-text ul[data-type='taskList'] li { @apply flex gap-2; } .rich-text ul[data-type='taskList'] li > div { @apply min-w-0 flex-1; } .rich-text ul[data-type='taskList'] p { @apply my-0.5; }
   .rich-text table { @apply my-3 w-full border-collapse; } .rich-text td, .rich-text th { @apply border border-line px-2 py-1 text-left; }
 }
-@keyframes sway { 0%, 100% { rotate: 0deg } 25% { rotate: 1.6deg } 60% { rotate: -1.1deg } 82% { rotate: 0.4deg } }
-@keyframes dialog-in { from { opacity: 0; translate: 0 10px } }
-@media (hover: hover) { .sway:hover { animation: sway 0.9s ease-in-out; transform-origin: 50% 0; } }
-dialog[open] { animation: dialog-in 0.18s ease-out; }
-dialog::backdrop { background: rgb(26 8 15 / 0.55); }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* ── Movement ────────────────────────────────────────────────────────────────
+   Arrivals rise a little and settle; nothing takes longer than half a second or so. The hangers are in lib/motion.tsx.
+   .enter one thing   .stagger its children, one after another   .page-in a whole page   .lift a card under the pointer
+   .hang-in along the rail   .tape-in a tape pulled out   .grow-in bars from the floor   .pop-in a small spring   .draw-in a drawn line */
+@keyframes enter { from { opacity: 0; translate: 0 14px } }
+@keyframes fade { from { opacity: 0 } }
+@keyframes hang-in { from { opacity: 0; translate: 90px 0 } }
+@keyframes tape-in { from { scale: 0 1 } }
+@keyframes grow-in { from { scale: 1 0 } }
+@keyframes pop-in { from { opacity: 0; scale: 0.6 } }
+@keyframes draw-in { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes dialog-in { from { opacity: 0; translate: 0 18px; scale: 0.965 } }
+@keyframes menu-in { from { opacity: 0; translate: 0 -6px; scale: 0.96 } }
+@keyframes toast-in { from { opacity: 0; translate: 0 18px; scale: 0.94 } }
+@keyframes step-in { from { opacity: 0; translate: var(--from, 40px) 0 } }
+@keyframes snippet { 0% { opacity: 0; translate: 0 0; rotate: 0deg } 8% { opacity: 1 } 80% { opacity: 1 } 100% { opacity: 0; translate: 2rem 105vh; rotate: var(--spin) } }
+@keyframes swing { from { rotate: 11deg } to { rotate: -11deg } }
+@keyframes shimmer { to { background-position: -200% 0 } }
+.enter { animation: enter 0.46s var(--ease-out) backwards; }
+.fade-in, .page-in { animation: fade 0.32s ease-out backwards; }
+.step-in { animation: step-in 0.48s var(--ease-out) backwards; }
+.snippet { opacity: 0; animation: snippet 2.4s cubic-bezier(0.3, 0.1, 0.7, 1) both; }
+.hang-in { animation: hang-in 0.62s var(--ease-out) backwards; }
+.tape-in { transform-origin: 0 50%; animation: tape-in 0.8s var(--ease-out) backwards; }
+.grow-in { transform-origin: 50% 100%; animation: grow-in 0.6s var(--ease-out) backwards; }
+.pop-in { animation: pop-in 0.36s var(--ease-spring) backwards; }
+/* Give the path pathLength="1". */
+.draw-in { stroke-dasharray: 1; animation: draw-in 0.6s var(--ease-out) backwards; }
+.stagger > * { animation: enter 0.46s var(--ease-out) backwards; animation-delay: calc(var(--n, 9) * 45ms); }
+.stagger > :nth-child(1) { --n: 0 } .stagger > :nth-child(2) { --n: 1 } .stagger > :nth-child(3) { --n: 2 } .stagger > :nth-child(4) { --n: 3 } .stagger > :nth-child(5) { --n: 4 }
+.stagger > :nth-child(6) { --n: 5 } .stagger > :nth-child(7) { --n: 6 } .stagger > :nth-child(8) { --n: 7 } .stagger > :nth-child(9) { --n: 8 }
+.sway { transform-origin: 50% 6px; } svg.sway { transform-origin: 50% 12%; }
+.swinging { transform-origin: 50% 12%; animation: swing 0.75s ease-in-out infinite alternate; }
+/* The copy that fades out in place of something closed must not play its entrance again. */
+[data-leaving] * { animation: none !important; transition: none !important; }
+.lift { transition: translate 0.28s var(--ease-out), box-shadow 0.28s var(--ease-out), border-color 0.2s; }
+@media (hover: hover) { .lift:hover { translate: 0 -3px; box-shadow: var(--shadow-lift); } }
+.pill { position: absolute; top: 0; left: 0; pointer-events: none; transition: translate 0.34s var(--ease-out), width 0.34s var(--ease-out), height 0.34s var(--ease-out), opacity 0.2s; }
+.skeleton { background: linear-gradient(100deg, var(--sunk) 35%, color-mix(in srgb, var(--sunk) 55%, var(--surface)) 50%, var(--sunk) 65%) 0 0 / 200% 100%; animation: shimmer 1.5s linear infinite; }
+
+dialog[open] { animation: dialog-in 0.34s var(--ease-out); }
+dialog::backdrop { background: var(--veil); backdrop-filter: blur(3px); }
+dialog[open]::backdrop { animation: fade 0.26s ease-out; }
+[popover][role='menu'] { animation: menu-in 0.2s var(--ease-out); }
+
+/* Changing theme opens the new one out from where it was chosen. Signing in turns the wine wall into the sidebar. */
+html[data-turn='theme']::view-transition-old(root), html[data-turn='theme']::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-turn='page'] .wall { view-transition-name: wall; }
+::view-transition-group(wall) { animation-duration: 0.62s; animation-timing-function: var(--ease-out); }
+::view-transition-old(wall), ::view-transition-new(wall) { height: 100%; object-fit: cover; object-position: 0 0; animation-duration: 0.4s; }
+
+/* Pictures on the public portfolio unveil as they scroll in, where the browser can do it. */
+@keyframes unveil { from { clip-path: inset(0 0 45% 0); translate: 0 36px } to { clip-path: inset(0); translate: 0 0 } }
+@supports (animation-timeline: view()) { .unveil { animation: unveil linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; } }
+
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media print { .no-print { display: none !important; } body { background: white; color: black; } }

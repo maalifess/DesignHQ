@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from 'zustand'
 import { restoreRow, trashRow, updateRow, useProjectMap, useRow, useRows, useTrash } from '@/lib/db'
 import { plural } from '@/lib/format'
+import { calm, useStagger } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { explain } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
@@ -60,6 +61,15 @@ function resizeOne(i: BoardItem, sx: number, sy: number, to: Point, keep: boolea
   return { item: { ...i, w, h, x: anchor.x + m.x - w / 2, y: anchor.y + m.y - h / 2 }, guides }
 }
 
+/** A copy of a deleted item that fades where it lay. */
+function vanish(el: HTMLElement | null | undefined) {
+  if (!el || calm()) return
+  const copy = el.cloneNode(true) as HTMLElement
+  for (const a of ['data-item', 'data-kind', 'data-selected', 'role', 'tabindex', 'aria-label']) copy.removeAttribute(a)
+  copy.inert = true; copy.ariaHidden = 'true'
+  el.parentElement!.append(copy)
+  copy.firstElementChild!.animate([{ opacity: 1, scale: '1' }, { opacity: 0, scale: '0.88' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).onfinish = () => copy.remove()
+}
 const LoadTrash = () => { useTrash(); return null }
 export default function BoardEditor() {
   const { id = '' } = useParams()
@@ -80,7 +90,7 @@ function Open({ id }: { id: string }) {
 
 type Panel = 'inspiration' | 'colour' | 'chip' | 'picture' | 'details' | null
 function Tool({ icon: I, label, onClick, disabled, wide }: { icon: Icon; label: string; onClick: () => void; disabled?: boolean; wide?: boolean }) {
-  return <button type="button" title={label} disabled={disabled} onClick={onClick} className={cx('min-h-12 min-w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-semibold hover:bg-sunk disabled:opacity-40 sm:px-2', wide ? 'hidden sm:flex' : 'flex')}><I className="size-4.5" aria-hidden />{label}</button>
+  return <button type="button" title={label} disabled={disabled} onClick={onClick} className={cx('min-h-12 min-w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-xs font-semibold transition-[background-color,scale,opacity] duration-200 hover:bg-sunk active:scale-94 disabled:opacity-40 sm:px-2', wide ? 'hidden sm:flex' : 'flex')}><I className="size-4.5" aria-hidden />{label}</button>
 }
 
 function Editor({ session }: { session: BoardSession }) {
@@ -91,10 +101,11 @@ function Editor({ session }: { session: BoardSession }) {
   const [view, setViewState] = useState<View>({ x: 0, y: 0, k: 1 }), viewRef = useRef(view)
   const setView = useCallback((v: View) => { viewRef.current = v; setViewState(v) }, [])
   const [editing, setEditing] = useState<string | null>(null), [several, setSeveral] = useState(false), [panel, setPanel] = useState<Panel>(null)
-  const [guides, setGuides] = useState<Guide[]>([]), [marquee, setMarquee] = useState<Box | null>(null), [grabbing, setGrabbing] = useState(false)
+  const [guides, setGuides] = useState<Guide[]>([]), [marquee, setMarquee] = useState<Box | null>(null), [grabbing, setGrabbing] = useState<boolean | 'carry'>(false)
   const [over, setOver] = useState(false), [exporting, setExporting] = useState(false)
   const surface = useRef<HTMLDivElement>(null), files = useRef<HTMLInputElement>(null)
   const pointers = useRef(new Map<number, Point>()), act = useRef<Act | null>(null), space = useRef(false), lastTap = useRef({ id: '', at: 0 }), nudge = useRef({ at: 0, n: 0 }), edits = useRef(0)
+  const opening = Boolean(useStagger()), sheet = (id: string) => surface.current?.querySelector<HTMLElement>(`[data-item="${id}"] > *`)
   const chosen = useMemo(() => items.filter((i) => selected.has(i.id)), [items, selected])
   const one = chosen.length === 1 ? chosen[0] : null
   const quick = useQuickColours(palette, s.project_id)
@@ -159,7 +170,7 @@ function Editor({ session }: { session: BoardSession }) {
   }), [session])
   const onText = useCallback((id: string, text: string) => session.commit((st) => ({ items: st.items.map((i) => (i.id === id ? fitText({ ...i, text }, i.type === 'text' ? headSize(i) : undefined) : i)) }), `edit-${edits.current}`), [session])
   const onFocusItem = useCallback((id: string) => { if (!session.now.selected.has(id)) session.select([id]) }, [session])
-  const remove = () => { session.commit((st) => ({ items: st.items.filter((i) => !st.selected.has(i.id)) })); session.select([]) }
+  const remove = () => { if (chosen.length < 13) chosen.forEach((i) => vanish(sheet(i.id)?.parentElement)); session.commit((st) => ({ items: st.items.filter((i) => !st.selected.has(i.id)) })); session.select([]) }
   const place = async (from: string, list: BoardItem[], move: Point) => reveal(await session.paste(from, list, move))
   const duplicate = () => void place(session.id, session.now.items.filter((i) => session.now.selected.has(i.id)), { x: 24, y: 24 })
   const paste = (from: string, list: BoardItem[]) => {
@@ -189,6 +200,8 @@ function Editor({ session }: { session: BoardSession }) {
     try { const missing = await exportBoard(session.now.items, session.now.title); if (missing) toast.info(`Exported. ${plural(missing, 'picture')} could not be opened and was left blank.`); else toast.ok('Board exported') }
     catch (e) { toast.error(explain(e)) } finally { setExporting(false) }
   }
+  /** New chips jump out of the picture their colours came from. */
+  const popOut = (chips: BoardItem[], from: Point) => { if (!calm()) chips.forEach((c, n) => { const at = centre(c); sheet(c.id)?.animate([{ opacity: 0, scale: '0.3', translate: `${from.x - at.x}px ${from.y - at.y}px` }, { opacity: 1, scale: '1', translate: '0 0' }], { duration: 480, delay: n * 45, easing: 'cubic-bezier(0.34, 1.3, 0.64, 1)', fill: 'backwards' }) }) }
   const binBoard = async () => { if (await trashRow('moodboards', session.id, session.now.title)) navigate('/boards') }
 
   // ── Pointer ───────────────────────────────────────────────────────────────
@@ -237,7 +250,7 @@ function Editor({ session }: { session: BoardSession }) {
     const w = world(p), reach = e.altKey ? 0 : 6 / viewRef.current.k, v = viewRef.current
     if (a.kind === 'press') {
       if (Math.hypot(p.x - a.from.x, p.y - a.from.y) < (e.pointerType === 'touch' ? 8 : 4)) return
-      const from = picked(); session.begin(); setGrabbing(true)
+      const from = picked(); session.begin(); setGrabbing('carry')
       a = act.current = { kind: 'move', world: a.world, from, box: around(from)!, others: otherBoxes() }
     }
     if (a.kind === 'pan') { setView({ ...v, x: v.x + p.x - a.last.x, y: v.y + p.y - a.last.y }); a.last = p }
@@ -291,7 +304,11 @@ function Editor({ session }: { session: BoardSession }) {
     } else if (a?.kind === 'pan' && e.pointerType === 'touch' && !several) {
       // A tap on empty paper clears the selection; a drag does not.
       if (tap.current && Math.hypot(tap.current.x - e.clientX, tap.current.y - e.clientY) < 8) session.select([])
-    } else session.end()
+    } else {
+      session.end()
+      // Put down: it presses onto the paper and settles.
+      if (a?.kind === 'move' && !calm() && a.from.length < 25) a.from.forEach((i) => sheet(i.id)?.animate([{ scale: '1' }, { scale: '0.975', offset: 0.35 }, { scale: '1' }], { duration: 300, easing: 'ease-out' }))
+    }
   }
   const tap = useRef<Point | null>(null)
 
@@ -368,59 +385,61 @@ function Editor({ session }: { session: BoardSession }) {
       {checkTrash && <LoadTrash />}
       <h1 className="sr-only">{s.title}</h1>
       <div className="flex min-w-0 items-center gap-1.5">
-        <Link to="/boards" aria-label="All boards" title="All boards" className="-ml-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-sunk"><ArrowLeft className="size-4.5" aria-hidden /></Link>
-        <input aria-label="Board title" value={s.title} maxLength={120} onChange={(e) => session.setDetails({ title: e.target.value })} onBlur={(e) => { if (!e.target.value.trim()) session.setDetails({ title: 'Untitled board' }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className="min-h-10 min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 font-display text-2xl font-bold hover:bg-sunk/60 focus:bg-surface" />
-        <span role="status" className="shrink-0 text-sm text-ink-2">{status}</span>
+        <Link to="/boards" aria-label="All boards" title="All boards" className="-ml-2 inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90"><ArrowLeft className="size-4.5" aria-hidden /></Link>
+        <input aria-label="Board title" value={s.title} maxLength={120} onChange={(e) => session.setDetails({ title: e.target.value })} onBlur={(e) => { if (!e.target.value.trim()) session.setDetails({ title: 'Untitled board' }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className="min-h-10 min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 font-display text-2xl font-bold transition-colors duration-200 hover:bg-sunk/60 focus:bg-surface" />
+        <span role="status" className="shrink-0 text-sm text-ink-2"><span key={s.status} className="fade-in">{status}</span></span>
         {s.status === 'failed' && <Button size="sm" variant="danger" onClick={() => void session.flush()}>Not saved, try again</Button>}
         <ProjectSelect aria-label="Collection" className="hidden w-48 md:block" value={s.project_id} onChange={(id) => session.setDetails({ project_id: id })} />
         <span className="hidden sm:block"><Button icon={Download} busy={exporting} disabled={!items.length} onClick={() => void savePng()}>Export PNG</Button></span>
         <Menu label="Board options" items={[{ label: 'Export PNG', icon: Download, disabled: !items.length || exporting, onSelect: () => void savePng() }, { label: 'Name and collection', icon: Pencil, onSelect: () => setPanel('details') }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void binBoard() }]} />
       </div>
-      {palette.length > 0 && <section aria-label="Board palette" className="flex min-w-0 items-center gap-3">
-        <ul className="flex min-w-0 gap-1 overflow-x-auto py-0.5">{palette.map((c) => <li key={c.hex} className="shrink-0"><Menu label={`${c.name || 'Colour'} ${c.hex}`} className="block rounded-sm" trigger={<span className="block h-9 w-11 rounded-sm border border-ink/15" style={{ background: c.hex }} />} items={[{ label: 'Add as chip', icon: Plus, onSelect: () => add(make('colour', middle(120, 150), { hex: c.hex, name: c.name })) }, { label: 'Remove from palette', icon: Trash2, onSelect: () => session.commit((st) => ({ palette: st.palette.filter((x) => x.hex !== c.hex) })) }]} /></li>)}</ul>
+      {palette.length > 0 && <section aria-label="Board palette" className="enter flex min-w-0 items-center gap-3">
+        <ul className="flex min-w-0 gap-1 overflow-x-auto py-0.5">{palette.map((c) => <li key={c.hex} className="pop-in shrink-0"><Menu label={`${c.name || 'Colour'} ${c.hex}`} className="block rounded-sm transition-[translate,scale] duration-200 ease-out hover:-translate-y-0.5 active:scale-94" trigger={<span className="block h-9 w-11 rounded-sm border border-ink/15" style={{ background: c.hex }} />} items={[{ label: 'Add as chip', icon: Plus, onSelect: () => add(make('colour', middle(120, 150), { hex: c.hex, name: c.name })) }, { label: 'Remove from palette', icon: Trash2, onSelect: () => session.commit((st) => ({ palette: st.palette.filter((x) => x.hex !== c.hex) })) }]} /></li>)}</ul>
         <Button size="sm" variant="ghost" icon={Palette} onClick={() => (project ? void toCollection() : setPanel('details'))} title={project ? `Copy these colours to ${project.title}` : 'Choose a collection to copy these colours to'}>{project ? <><span className="sm:hidden">Copy to collection</span><span className="hidden max-w-64 truncate sm:block">Copy to {project.title}</span></> : 'Choose a collection'}</Button>
       </section>}
 
       <div className="relative min-h-0 flex-1">
         <div ref={surface} data-surface role="application" aria-label="Board. Tab through items, move them with the arrow keys." onPointerDown={(e) => { tap.current = { x: e.clientX, y: e.clientY }; down(e) }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
           onDragStart={(e) => e.preventDefault()} onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false); void takeFiles([...e.dataTransfer.files], world(local(e))) }}
-          className={cx('marking-paper absolute inset-0 touch-none overflow-hidden select-none overscroll-contain rounded-xl border bg-surface', over ? 'border-chalk outline-2 outline-chalk' : 'border-line', grabbing && 'cursor-grabbing [&_*]:cursor-grabbing')}
+          className={cx('marking-paper absolute inset-0 touch-none overflow-hidden select-none overscroll-contain rounded-2xl border bg-surface transition-[border-color,outline-color] duration-200 outline-2', over ? 'border-chalk outline-chalk' : 'border-line outline-transparent', grabbing && 'cursor-grabbing [&_*]:cursor-grabbing')}
           style={{ backgroundSize: `${dots}px ${dots}px`, backgroundPosition: `${view.x - 14}px ${view.y - 14}px` }}>
-          <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, isolation: 'isolate' }}>
-            {items.map((i) => <ItemView key={i.id} item={i} selected={selected.has(i.id)} editing={editing === i.id} sharp={Math.max(i.w, i.h) * view.k * dpr > 560} onFocus={onFocusItem} onText={onText} onDone={stopEdit} />)}
+          <div data-opening={opening || undefined} className="group/board absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, isolation: 'isolate' }}>
+            {items.map((i) => <ItemView key={i.id} item={i} selected={selected.has(i.id)} editing={editing === i.id} carried={grabbing === 'carry' && selected.has(i.id)} sharp={Math.max(i.w, i.h) * view.k * dpr > 560} onFocus={onFocusItem} onText={onText} onDone={stopEdit} />)}
           </div>
           {chosen.length > 1 && chosen.map((i) => <div key={i.id} aria-hidden className="pointer-events-none absolute border border-chalk/70" style={{ ...px(i), rotate: `${i.rotation}deg` }} />)}
           {guides.map((g, n) => <div key={n} data-guide aria-hidden className="pointer-events-none absolute bg-chalk" style={g.axis === 'x' ? { left: g.at * view.k + view.x - 0.75, top: g.from * view.k + view.y - 8, width: 1.5, height: (g.to - g.from) * view.k + 16 } : { top: g.at * view.k + view.y - 0.75, left: g.from * view.k + view.x - 8, height: 1.5, width: (g.to - g.from) * view.k + 16 }} />)}
           {marquee && <div aria-hidden className="pointer-events-none absolute border border-chalk bg-chalk/12" style={px(marquee)} />}
           {frame && frameBox && !editing && <div className="pointer-events-none absolute" style={{ ...frameBox, rotate: `${frame.rotation}deg` }}>
             <div className="absolute -inset-1 border-2 border-chalk" />
-            {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => <span key={`${sx}${sy}`} data-handle={`${sx},${sy}`} className={cx('pointer-events-auto absolute flex size-9 touch-none items-center justify-center', sx === sy ? 'cursor-nwse-resize' : 'cursor-nesw-resize')} style={{ left: sx < 0 ? -26 : `calc(100% - 10px)`, top: sy < 0 ? -26 : `calc(100% - 10px)` }}><span className="size-3.5 rounded-full border-2 border-chalk bg-surface" /></span>)}
-            <span data-handle="rotate" className="pointer-events-auto absolute left-1/2 flex size-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center" style={knobBelow ? { top: 'calc(100% + 14px)' } : { top: -50 }}><span className="flex size-6 items-center justify-center rounded-full bg-chalk text-surface"><RotateCw className="size-3.5" aria-hidden /></span></span>
+            {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => <span key={`${sx}${sy}`} data-handle={`${sx},${sy}`} className={cx('pointer-events-auto absolute flex size-9 touch-none items-center justify-center', sx === sy ? 'cursor-nwse-resize' : 'cursor-nesw-resize')} style={{ left: sx < 0 ? -26 : `calc(100% - 10px)`, top: sy < 0 ? -26 : `calc(100% - 10px)` }}><span className="pop-in size-3.5 rounded-full border-2 border-chalk bg-surface" /></span>)}
+            <span data-handle="rotate" className="pointer-events-auto absolute left-1/2 flex size-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center" style={knobBelow ? { top: 'calc(100% + 14px)' } : { top: -50 }}><span className="pop-in flex size-6 items-center justify-center rounded-full bg-chalk text-surface"><RotateCw className="size-3.5" aria-hidden /></span></span>
           </div>}
         </div>
 
-        {!items.length && !s.adding && <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 pb-16 text-center"><p className="font-display text-2xl font-bold">Nothing pinned yet</p><p className="mt-1.5 max-w-sm text-ink-2">Drop or paste pictures anywhere on the paper, or use the tools to add notes and colours.</p></div>}
-        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between gap-2 [&>div]:pointer-events-auto [&>div]:flex [&>div]:rounded-lg [&>div]:border [&>div]:border-line [&>div]:bg-raised [&>div]:p-0.5">
-          <div><IconButton icon={Undo2} label="Undo" disabled={!s.past.length} onClick={() => session.undo()} /><IconButton icon={Redo2} label="Redo" disabled={!s.future.length} onClick={() => session.redo()} /><IconButton icon={SquareDashedMousePointer} label="Select several" active={several} onClick={() => setSeveral(!several)} /></div>
-          <div><span className="hidden sm:flex"><IconButton icon={Minus} label="Zoom out" onClick={() => zoomBy(1 / 1.25)} /></span><button type="button" title="Zoom to actual size" aria-label={`Zoom is ${Math.round(view.k * 100)}%. Set to 100%`} onClick={() => zoomBy(1 / viewRef.current.k)} className="min-w-12 rounded-md text-sm font-semibold tabular-nums hover:bg-sunk">{Math.round(view.k * 100)}%</button><span className="hidden sm:flex"><IconButton icon={Plus} label="Zoom in" onClick={() => zoomBy(1.25)} /></span><IconButton icon={Maximize} label="Fit board to screen" onClick={() => fit(around(items))} /></div>
+        {!items.length && !s.adding && <div className="enter pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 pb-16 text-center"><p className="font-display text-2xl font-bold">Nothing pinned yet</p><p className="mt-1.5 max-w-sm text-ink-2">Drop or paste pictures anywhere on the paper, or use the tools to add notes and colours.</p></div>}
+        <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between gap-2 [&>div]:pointer-events-auto [&>div]:flex [&>div]:rounded-xl [&>div]:border [&>div]:border-line [&>div]:p-0.5 [&>div]:shadow-soft">
+          <div className="glass"><IconButton icon={Undo2} label="Undo" disabled={!s.past.length} onClick={() => session.undo()} /><IconButton icon={Redo2} label="Redo" disabled={!s.future.length} onClick={() => session.redo()} /><IconButton icon={SquareDashedMousePointer} label="Select several" active={several} onClick={() => setSeveral(!several)} /></div>
+          <div className="glass"><span className="hidden sm:flex"><IconButton icon={Minus} label="Zoom out" onClick={() => zoomBy(1 / 1.25)} /></span><button type="button" title="Zoom to actual size" aria-label={`Zoom is ${Math.round(view.k * 100)}%. Set to 100%`} onClick={() => zoomBy(1 / viewRef.current.k)} className="min-w-12 rounded-md text-sm font-semibold tabular-nums transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-95">{Math.round(view.k * 100)}%</button><span className="hidden sm:flex"><IconButton icon={Plus} label="Zoom in" onClick={() => zoomBy(1.25)} /></span><IconButton icon={Maximize} label="Fit board to screen" onClick={() => fit(around(items))} /></div>
         </div>
-        <div role="toolbar" aria-label={chosen.length ? 'Selected items' : 'Add to the board'} className="absolute bottom-2 left-1/2 xl:top-2 xl:bottom-auto flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center overflow-x-auto rounded-xl border border-line bg-raised p-1 shadow-lift xl:rounded-lg xl:shadow-none">
-          {!chosen.length ? <>
-            <Tool icon={ImagePlus} label="Pictures" onClick={() => files.current?.click()} /><Tool icon={Images} label="Inspiration" onClick={() => setPanel('inspiration')} />
-            <Tool icon={StickyNote} label="Note" onClick={() => add(make('note', middle(200, 130), { text: '' }), true)} /><Tool icon={Type} label="Heading" onClick={() => add(make('text', middle(170, 50), { text: 'Heading' }), true)} />
-            <Tool icon={Pipette} label="Colour" onClick={() => setPanel('colour')} /><Tool icon={LayoutGrid} label="Tidy up" disabled={pictures < 2} onClick={tidyUp} />
-            <Menu label="More" className="inline-flex min-h-12 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-sunk" items={[{ label: 'Paste', icon: CopyPlus, disabled: !getClip(), onSelect: () => { const c = getClip(); if (c) paste(c.board, c.items) } }, { label: 'Select all', icon: SquareDashedMousePointer, disabled: !items.length, onSelect: () => session.select(items.map((i) => i.id)) }]} />
-          </> : <>
-            {(one?.type === 'note' || one?.type === 'text') && <Tool icon={Pencil} label="Edit" onClick={() => startEdit(one.id)} />}
-            {one?.type === 'colour' && <Tool icon={Pencil} label="Edit" onClick={() => setPanel('chip')} />}
-            {one?.type === 'image' && <Tool icon={Pipette} label="Colours" onClick={() => setPanel('picture')} />}
-            {chosen.filter((i) => i.type === 'image').length > 1 && <Tool icon={LayoutGrid} label="Tidy up" onClick={tidyUp} />}
-            {chosen.every((i) => i.type === 'colour') && <Tool icon={Palette} label="Keep" onClick={() => toPalette(chosen.map((i) => ({ hex: i.hex!, name: i.name ?? '' })))} />}
-            <Tool icon={CopyPlus} label="Duplicate" onClick={duplicate} />
-            <Tool icon={BringToFront} label="Forward" onClick={() => order(1)} /><Tool icon={SendToBack} label="Back" onClick={() => order(-1)} />
-            <Tool wide icon={RotateCw} label="Rotate" onClick={rotate} /><Tool icon={Trash2} label="Delete" onClick={remove} />
-            <Menu label="More" className="inline-flex min-h-12 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-sunk" items={[{ label: 'Copy', icon: Copy, onSelect: () => { copy(); toast.ok('Copied. Paste it here or on another board.') } }, { label: 'Paste', icon: CopyPlus, disabled: !getClip(), onSelect: () => { const c = getClip(); if (c) paste(c.board, c.items) } }, { label: 'Rotate 15 degrees', icon: RotateCw, onSelect: rotate }, { label: 'Bring to front', icon: BringToFront, onSelect: () => order(1, true) }, { label: 'Send to back', icon: SendToBack, onSelect: () => order(-1, true) }, chosen.some((i) => i.rotation) && { label: 'Straighten', icon: RotateCw, onSelect: () => apply((i) => (i.rotation ? { ...i, rotation: 0 } : i)) }, { label: 'Select all', icon: SquareStack, onSelect: () => session.select(items.map((i) => i.id)) }, { label: 'Clear selection', icon: SquareDashedMousePointer, onSelect: () => session.select([]) }]} />
-          </>}
+        <div role="toolbar" aria-label={chosen.length ? 'Selected items' : 'Add to the board'} className="glass absolute bottom-2 left-1/2 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center overflow-x-auto rounded-xl border border-line p-1 shadow-lift xl:top-2 xl:bottom-auto xl:shadow-soft">
+          <div key={chosen.length ? 'chosen' : 'add'} className="flex items-center transition-[translate,opacity] duration-250 ease-out starting:translate-y-1.5 starting:opacity-0">
+            {!chosen.length ? <>
+              <Tool icon={ImagePlus} label="Pictures" onClick={() => files.current?.click()} /><Tool icon={Images} label="Inspiration" onClick={() => setPanel('inspiration')} />
+              <Tool icon={StickyNote} label="Note" onClick={() => add(make('note', middle(200, 130), { text: '' }), true)} /><Tool icon={Type} label="Heading" onClick={() => add(make('text', middle(170, 50), { text: 'Heading' }), true)} />
+              <Tool icon={Pipette} label="Colour" onClick={() => setPanel('colour')} /><Tool icon={LayoutGrid} label="Tidy up" disabled={pictures < 2} onClick={tidyUp} />
+              <Menu label="More" className="inline-flex min-h-12 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-sunk" items={[{ label: 'Paste', icon: CopyPlus, disabled: !getClip(), onSelect: () => { const c = getClip(); if (c) paste(c.board, c.items) } }, { label: 'Select all', icon: SquareDashedMousePointer, disabled: !items.length, onSelect: () => session.select(items.map((i) => i.id)) }]} />
+            </> : <>
+              {(one?.type === 'note' || one?.type === 'text') && <Tool icon={Pencil} label="Edit" onClick={() => startEdit(one.id)} />}
+              {one?.type === 'colour' && <Tool icon={Pencil} label="Edit" onClick={() => setPanel('chip')} />}
+              {one?.type === 'image' && <Tool icon={Pipette} label="Colours" onClick={() => setPanel('picture')} />}
+              {chosen.filter((i) => i.type === 'image').length > 1 && <Tool icon={LayoutGrid} label="Tidy up" onClick={tidyUp} />}
+              {chosen.every((i) => i.type === 'colour') && <Tool icon={Palette} label="Keep" onClick={() => toPalette(chosen.map((i) => ({ hex: i.hex!, name: i.name ?? '' })))} />}
+              <Tool icon={CopyPlus} label="Duplicate" onClick={duplicate} />
+              <Tool icon={BringToFront} label="Forward" onClick={() => order(1)} /><Tool icon={SendToBack} label="Back" onClick={() => order(-1)} />
+              <Tool wide icon={RotateCw} label="Rotate" onClick={rotate} /><Tool icon={Trash2} label="Delete" onClick={remove} />
+              <Menu label="More" className="inline-flex min-h-12 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-sunk" items={[{ label: 'Copy', icon: Copy, onSelect: () => { copy(); toast.ok('Copied. Paste it here or on another board.') } }, { label: 'Paste', icon: CopyPlus, disabled: !getClip(), onSelect: () => { const c = getClip(); if (c) paste(c.board, c.items) } }, { label: 'Rotate 15 degrees', icon: RotateCw, onSelect: rotate }, { label: 'Bring to front', icon: BringToFront, onSelect: () => order(1, true) }, { label: 'Send to back', icon: SendToBack, onSelect: () => order(-1, true) }, chosen.some((i) => i.rotation) && { label: 'Straighten', icon: RotateCw, onSelect: () => apply((i) => (i.rotation ? { ...i, rotation: 0 } : i)) }, { label: 'Select all', icon: SquareStack, onSelect: () => session.select(items.map((i) => i.id)) }, { label: 'Clear selection', icon: SquareDashedMousePointer, onSelect: () => session.select([]) }]} />
+            </>}
+          </div>
         </div>
       </div>
       <input ref={files} type="file" accept="image/*" multiple tabIndex={-1} aria-label="Pictures for the board" className="sr-only" onChange={(e) => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void takeFiles(list) }} />
@@ -429,7 +448,7 @@ function Editor({ session }: { session: BoardSession }) {
       {panel === 'colour' && <ColourDialog quick={quick} action="Add chip" onClose={() => setPanel(null)} onPalette={(c) => { setPanel(null); toPalette([c]) }} onUse={(c) => { setPanel(null); add(make('colour', middle(120, 150), c)) }} />}
       {panel === 'chip' && one?.type === 'colour' && <ColourDialog start={{ hex: one.hex!, name: one.name ?? '' }} quick={quick} action="Save colour" onClose={() => setPanel(null)} onUse={(c) => { setPanel(null); apply((i) => ({ ...i, ...c })) }} />}
       {panel === 'picture' && one?.type === 'image' && <PictureColours path={one.path!} onClose={() => setPanel(null)} onPalette={(c) => { setPanel(null); toPalette(c) }}
-        onChips={(c) => { setPanel(null); const b = outline(one), h = 96, w = 84, per = Math.max(1, Math.floor((b.h + 10) / (h + 10))); const chips = c.map((x, n) => make('colour', { x: b.x + b.w + 16 + w / 2 + Math.floor(n / per) * (w + 10), y: b.y + h / 2 + (n % per) * (h + 10) }, { ...x, w, h })); session.insert(chips); reveal(chips) }} />}
+        onChips={(c) => { setPanel(null); const b = outline(one), h = 96, w = 84, per = Math.max(1, Math.floor((b.h + 10) / (h + 10))); const chips = c.map((x, n) => make('colour', { x: b.x + b.w + 16 + w / 2 + Math.floor(n / per) * (w + 10), y: b.y + h / 2 + (n % per) * (h + 10) }, { ...x, w, h })); session.insert(chips); reveal(chips); requestAnimationFrame(() => popOut(chips, centre(one))) }} />}
       {panel === 'details' && <BoardDetails heading="Name and collection" action="Save details" start={{ title: s.title, project_id: s.project_id }} onClose={() => setPanel(null)} onSave={(v) => { session.setDetails(v); setPanel(null) }} />}
     </div>
   )

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { upgradeLegacyImages } from '@/lib/legacy'
 import { queryClient, restoreRow, trashRow, useRow, useRows } from '@/lib/db'
+import { fadeAway, Pill } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { SketchFull } from '@/lib/types'
@@ -94,7 +95,7 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
   })
   useEngine(engine)
   const [panel, setPanel] = useState<Tab | null>(wide ? 'brush' : null), [dialog, setDialog] = useState<'export' | 'keys' | null>(null), [exists, setExists] = useState(Boolean(row))
-  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), side = useRef<HTMLElement>(null)
 
   const change = (patch: Partial<Details>) => {
     setDetails((d) => ({ ...d, ...patch }))
@@ -184,60 +185,62 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
   }
 
   const { tool, selection: sel, ask } = engine
-  const toolButton = (t: Tool) => <IconButton key={t.id} icon={t.icon} label={wide ? `${t.label} (${t.key})` : t.label} active={tool === t.id} onClick={() => engine.set({ tool: t.id })} />
+  const toolButton = (t: Tool) => <IconButton key={t.id} icon={t.icon} label={wide ? `${t.label} (${t.key})` : t.label} active={tool === t.id} data-tool className={cx(tool === t.id && 'bg-transparent!')} onClick={() => engine.set({ tool: t.id })} />
   const extras = <>
     <IconButton icon={FlipHorizontal2} label={wide ? 'Mirror drawing (S)' : 'Mirror drawing'} active={engine.mirror} onClick={toggleMirror} />
     <IconButton icon={FigureIcon} label={wide ? 'Figure guide (G)' : 'Figure guide'} active={Boolean(engine.doc.guide && engine.doc.guideVisible)} onClick={toggleGuide} />
   </>
-  const openPanel = (t: Tab) => setPanel((p) => (p === t ? null : t))
+  const chosen = <Pill on="[data-tool][aria-pressed=true]" className="btn-wine -z-1 rounded-md bg-wine" />
+  const closePanel = () => { fadeAway(side.current, 'item'); setPanel(null) }
+  const openPanel = (t: Tab) => (panel === t ? closePanel() : setPanel(t))
   const hint = engine.bend ? 'Move to bend the curve, then press to set it' : null
 
   return (
     <div ref={root} onClick={(e) => { const b = (e.target as Element).closest?.('[role=toolbar] button'); if (e.detail && b instanceof HTMLElement) b.blur() /* so Space pans instead of pressing the button again */ }} className="fixed inset-0 z-40 flex flex-col bg-paper select-none [-webkit-touch-callout:none]">
       <header className="flex min-h-14 items-center gap-1 border-b border-line bg-surface px-2 sm:px-3">
-        <Link to="/sketchbook" aria-label="Back to the sketchbook" title="Back to the sketchbook" className="inline-flex size-10 shrink-0 items-center justify-center rounded-md hover:bg-sunk"><ArrowLeft className="size-4.5" aria-hidden /></Link>
-        <input aria-label="Sketch title" value={details.title} maxLength={200} placeholder="Untitled sketch" onChange={(e) => change({ title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className="min-h-10 w-full max-w-sm min-w-0 flex-1 truncate rounded-md bg-transparent px-2 font-display text-lg font-bold placeholder:text-ink-2 hover:bg-sunk/60" />
-        <p role="status" className={cx('shrink-0 px-1 text-sm', status === 'error' ? 'font-semibold text-bad' : 'text-ink-2', status !== 'error' && 'max-sm:sr-only')}>{STATUS[status]}</p>
+        <Link to="/sketchbook" aria-label="Back to the sketchbook" title="Back to the sketchbook" className="inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90"><ArrowLeft className="size-4.5" aria-hidden /></Link>
+        <input aria-label="Sketch title" value={details.title} maxLength={200} placeholder="Untitled sketch" onChange={(e) => change({ title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className="min-h-10 w-full max-w-sm min-w-0 flex-1 truncate rounded-md bg-transparent px-2 font-display text-lg font-bold transition-colors duration-200 placeholder:text-ink-2 hover:bg-sunk/60" />
+        <p role="status" className={cx('shrink-0 px-1 text-sm', status === 'error' ? 'font-semibold text-bad' : 'text-ink-2', status !== 'error' && 'max-sm:sr-only')}><span key={STATUS[status]} className="fade-in">{STATUS[status]}</span></p>
         {status === 'error' && <Button size="sm" onClick={() => void saver.flush()}>Try again</Button>}
         <div className="ml-auto flex shrink-0 items-center">
           <IconButton icon={Undo2} label="Undo" disabled={!engine.canUndo} onClick={engine.undo} /><IconButton icon={Redo2} label="Redo" disabled={!engine.canRedo} onClick={engine.redo} />
-          <div className="mx-1 hidden items-center border-x border-line px-1 md:flex"><IconButton icon={Minus} label="Zoom out" onClick={() => engine.zoomBy(0.8)} /><button type="button" title="Fit to screen" aria-label={`Zoom ${Math.round(engine.zoom * 100)}%. Fit to screen`} onClick={engine.fit} className="min-h-10 w-14 rounded-md text-sm font-semibold tabular-nums hover:bg-sunk">{Math.round(engine.zoom * 100)}%</button><IconButton icon={Plus} label="Zoom in" onClick={() => engine.zoomBy(1.25)} /></div>
+          <div className="mx-1 hidden items-center border-x border-line px-1 md:flex"><IconButton icon={Minus} label="Zoom out" onClick={() => engine.zoomBy(0.8)} /><button type="button" title="Fit to screen" aria-label={`Zoom ${Math.round(engine.zoom * 100)}%. Fit to screen`} onClick={engine.fit} className="min-h-10 w-14 rounded-md text-sm font-semibold tabular-nums transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-95">{Math.round(engine.zoom * 100)}%</button><IconButton icon={Plus} label="Zoom in" onClick={() => engine.zoomBy(1.25)} /></div>
           {wide && <Button size="sm" icon={Download} className="mx-1" onClick={() => setDialog('export')}>Download</Button>}
           <Menu label="More" icon={Ellipsis} items={[
             { label: 'Fit to screen', icon: Maximize, onSelect: engine.fit }, !wide && { label: 'Download PNG', icon: Download, onSelect: () => setDialog('export') },
             { label: details.favourite ? 'Remove from favourites' : 'Add to favourites', icon: Heart, onSelect: () => change({ favourite: !details.favourite }) },
             wide && { label: 'Keyboard shortcuts', icon: Keyboard, onSelect: () => setDialog('keys') }, exists && { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void trash() },
           ]} />
-          {wide && <IconButton icon={PanelRight} label={panel ? 'Hide the side panel' : 'Show the side panel'} onClick={() => setPanel(panel ? null : 'brush')} />}
+          {wide && <IconButton icon={PanelRight} label={panel ? 'Hide the side panel' : 'Show the side panel'} onClick={() => (panel ? closePanel() : setPanel('brush'))} />}
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        {wide && <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className="flex flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-surface p-1.5">{TOOLS.map((g, i) => <div key={i} className={cx('flex flex-col gap-0.5', i > 0 && 'border-t border-line pt-1.5 mt-1')}>{g.map(toolButton)}</div>)}<div className="mt-1 flex flex-col gap-0.5 border-t border-line pt-1.5">{extras}</div></div>}
+        {wide && <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className="relative isolate flex flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-surface p-1.5">{chosen}{TOOLS.map((g, i) => <div key={i} className={cx('flex flex-col gap-0.5', i > 0 && 'border-t border-line pt-1.5 mt-1')}>{g.map(toolButton)}</div>)}<div className="mt-1 flex flex-col gap-0.5 border-t border-line pt-1.5">{extras}</div></div>}
         <div className="marking-paper relative min-w-0 flex-1 overflow-hidden">
           <canvas ref={canvas} role="img" aria-label={`Drawing area for ${name}`} className="absolute inset-0 size-full touch-none" />
-          {(sel || hint) && <div className="absolute top-3 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1 rounded-lg border border-line bg-raised p-1 shadow-float">
+          {(sel || hint) && <div className="absolute top-3 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1 rounded-xl border border-line bg-raised p-1 shadow-float transition-[translate,scale,opacity] duration-250 ease-out starting:-translate-y-2 starting:scale-95 starting:opacity-0">
             {hint ? <><p className="px-3 text-sm font-medium">{hint}</p><Button size="sm" onClick={engine.dropBend}>Done</Button></> : sel && <>
               {(sel.item.type === 'text' || sel.item.type === 'measure') && <Button size="sm" variant="ghost" icon={Pencil} onClick={() => engine.editSelection()}>{sel.item.type === 'text' ? 'Edit text' : 'Edit label'}</Button>}
               <IconButton icon={Copy} label="Duplicate item" onClick={() => engine.duplicateSelection()} /><IconButton icon={Trash2} label="Delete item" onClick={() => engine.deleteSelection()} /><IconButton icon={X} label="Clear selection" onClick={() => engine.escape()} />
             </>}
           </div>}
-          {!wide && panel && <section aria-label={TABS.find((t) => t.value === panel)!.label} className="absolute inset-x-0 bottom-0 flex max-h-[min(58dvh,100%)] flex-col rounded-t-2xl border-t border-line bg-surface shadow-float">
-            <div className="flex items-center justify-between py-1.5 pr-2 pl-4"><h2 className="font-display text-xl font-bold">{TABS.find((t) => t.value === panel)!.label}</h2><IconButton icon={X} label="Close panel" onClick={() => setPanel(null)} /></div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-5"><PanelBody tab={panel} engine={engine} details={details} change={change} trash={exists ? () => void trash() : undefined} /></div>
+          {!wide && panel && <section ref={side} aria-label={TABS.find((t) => t.value === panel)!.label} className="absolute inset-x-0 bottom-0 flex max-h-[min(58dvh,100%)] flex-col rounded-t-2xl border-t border-line bg-surface shadow-float transition-[translate] duration-350 ease-out starting:translate-y-full">
+            <div className="flex items-center justify-between py-1.5 pr-2 pl-4"><h2 className="font-display text-xl font-bold">{TABS.find((t) => t.value === panel)!.label}</h2><IconButton icon={X} label="Close panel" onClick={closePanel} /></div>
+            <div key={panel} className="enter min-h-0 overflow-y-auto overscroll-contain px-4 pb-5"><PanelBody tab={panel} engine={engine} details={details} change={change} trash={exists ? () => void trash() : undefined} /></div>
           </section>}
         </div>
-        {wide && panel && <aside aria-label="Sketch settings" className="flex w-76 shrink-0 flex-col border-l border-line bg-surface">
+        {wide && panel && <aside ref={side} aria-label="Sketch settings" className="flex w-76 shrink-0 flex-col border-l border-line bg-surface transition-[translate,opacity] duration-350 ease-out starting:translate-x-12 starting:opacity-0">
           <div className="p-3 pb-0"><Segmented label="Panel" value={panel} onChange={setPanel} options={TABS} className="*:flex-1 *:justify-center" /></div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4"><PanelBody tab={panel} engine={engine} details={details} change={change} trash={exists ? () => void trash() : undefined} /></div>
+          <div key={panel} className="enter min-h-0 flex-1 overflow-y-auto p-4"><PanelBody tab={panel} engine={engine} details={details} change={change} trash={exists ? () => void trash() : undefined} /></div>
         </aside>}
       </div>
       {!wide && <div className="border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center gap-1.5 px-2 pt-1">
-          <button type="button" aria-label="Colour and brush" title="Colour and brush" aria-pressed={panel === 'brush'} onClick={() => openPanel('brush')} className="size-10 shrink-0 rounded-full p-1"><span className="block size-full rounded-full border-2 border-surface outline-2 outline-line-strong" style={{ background: engine.color }} /></button>
+          <button type="button" aria-label="Colour and brush" title="Colour and brush" aria-pressed={panel === 'brush'} onClick={() => openPanel('brush')} className="size-10 shrink-0 rounded-full p-1 transition-[scale] duration-200 active:scale-90"><span className={cx('block size-full rounded-full border-2 border-surface outline-2 transition-[background-color,outline-color] duration-200', panel === 'brush' ? 'outline-wine' : 'outline-line-strong')} style={{ background: engine.color }} /></button>
           {isStroke(tool) || isShape(tool) ? <SizeSlider engine={engine} bare className="flex-1" /> : <span className="flex-1" />}
           <IconButton icon={Layers} label="Layers" active={panel === 'layers'} onClick={() => openPanel('layers')} /><IconButton icon={SlidersHorizontal} label="Details" active={panel === 'details'} onClick={() => openPanel('details')} />
         </div>
-        <div role="toolbar" aria-label="Drawing tools" className="flex gap-0.5 overflow-x-auto px-2 pb-1">{TOOLS.slice(1).flat().map(toolButton)}{TOOLS[0].map(toolButton)}{extras}</div>
+        <div role="toolbar" aria-label="Drawing tools" className="relative isolate flex gap-0.5 overflow-x-auto px-2 pb-1">{chosen}{TOOLS.slice(1).flat().map(toolButton)}{TOOLS[0].map(toolButton)}{extras}</div>
       </div>}
 
       {ask?.kind === 'text' && <TextDialog item={ask.item} onDone={(t, s) => engine.answerText(t, s)} onClose={() => engine.set({ ask: null })} />}

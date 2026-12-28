@@ -1,8 +1,9 @@
 import { FileText, LoaderCircle, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useProfile } from '@/lib/auth'
-import { GARMENT_TYPES, PATTERN_STAGE } from '@/lib/constants'
+import { PATTERN_STAGE } from '@/lib/constants'
 import { inchFraction } from '@/lib/format'
+import { useGarmentTypes } from '@/lib/garments'
 import { removeFiles, uploadFile, useImageUrl } from '@/lib/images'
 import { toast } from '@/lib/toast'
 import type { Pattern, PatternStage } from '@/lib/types'
@@ -14,6 +15,7 @@ const STAGES = Object.entries(PATTERN_STAGE) as [PatternStage, string][]
 const MAX_PDF = 20 * 1024 * 1024
 
 export function DetailsTab({ auto, rows }: { auto: Autosave<'patterns'>; rows: Pattern[] }) {
+  const garments = useGarmentTypes()
   const { view: p, edit, save } = auto
   const { units } = useProfile()
   const no = p.pattern_no?.trim().toLowerCase()
@@ -24,16 +26,16 @@ export function DetailsTab({ auto, rows }: { auto: Autosave<'patterns'>; rows: P
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-      <div className="grid min-w-0 gap-6 rounded-xl border border-line bg-surface p-5 sm:p-6">
+      <div className="grid min-w-0 gap-6 rounded-2xl border border-line bg-surface p-5 shadow-soft sm:p-6">
         <div role="group" aria-label="Stage">
           <p aria-hidden className="mb-1.5 text-sm font-semibold">Stage</p>
           <ol className="grid grid-cols-4 gap-1.5">{STAGES.map(([s, label], i) => (
-            <li key={s}><button type="button" aria-pressed={s === p.stage} onClick={() => edit({ stage: s })} className="block min-h-11 w-full text-left"><span className={cx('block h-2.5 rounded-xs', i <= at ? 'bg-wine' : 'bg-sunk')} /><span className={cx('mt-1.5 block truncate text-sm', s === p.stage ? 'font-bold text-accent' : 'text-ink-2')}>{label}</span></button></li>
+            <li key={s}><button type="button" aria-pressed={s === p.stage} onClick={() => edit({ stage: s })} className="group block min-h-11 w-full rounded-xs text-left"><span className="block h-2.5 overflow-hidden rounded-xs bg-sunk transition-colors duration-200 group-hover:bg-line"><span className={cx('tape-in block h-full bg-wine transition-[scale] duration-350 ease-out', i > at && 'scale-x-0')} style={{ transitionDelay: `${(i <= at ? i : STAGES.length - 1 - i) * 70}ms` }} /></span><span className={cx('mt-1.5 block truncate text-sm transition-colors duration-200', s === p.stage ? 'font-bold text-accent' : 'text-ink-2 group-hover:text-ink')}>{label}</span></button></li>
           ))}</ol>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Pattern number" hint={clash ? `${clash.title} already uses this number` : undefined}><Input value={p.pattern_no ?? ''} maxLength={24} onChange={(e) => edit({ pattern_no: e.target.value || null })} /></Field>
-          <Field label="Category"><Select value={p.category ?? ''} onChange={(e) => edit({ category: e.target.value || null })}><option value="">Choose one</option>{p.category && !GARMENT_TYPES.includes(p.category) && <option>{p.category}</option>}{GARMENT_TYPES.map((g) => <option key={g}>{g}</option>)}</Select></Field>
+          <Field label="Category"><Select value={p.category ?? ''} onChange={(e) => edit({ category: e.target.value || null })}><option value="">Choose one</option>{p.category && !garments.includes(p.category) && <option>{p.category}</option>}{garments.map((g) => <option key={g}>{g}</option>)}</Select></Field>
           <Field label="Collection"><ProjectSelect value={p.project_id} onChange={(project_id) => edit({ project_id })} /></Field>
           <Field label="Seam allowance (mm)" hint={units === 'in' ? `About ${inchFraction(seam / 10)}` : undefined}><NumberBox value={seam} onChange={(n) => edit({ seam_allowance_mm: n })} empty={0} min={0} max={200} /></Field>
           <Field label="Main fabric"><Input value={p.fabric ?? ''} maxLength={300} placeholder="Wool blend, 280 gsm" onChange={(e) => edit({ fabric: e.target.value || null })} /></Field>
@@ -73,13 +75,13 @@ function PdfSlot({ auto }: { auto: Autosave<'patterns'> }) {
       <span className="mb-1.5 block text-sm font-semibold">Pattern PDF</span>
       <input ref={input} type="file" accept="application/pdf,.pdf" aria-label="Pattern PDF" tabIndex={-1} className="sr-only" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
       {p.file_path ? (
-        <div className="rounded-lg border border-line bg-surface">
-          {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 px-3.5 py-3 font-semibold hover:bg-sunk/60"><FileText className="size-5 shrink-0 text-accent" aria-hidden /><span className="min-w-0"><span className="block truncate">{p.file_name || 'Pattern PDF'}</span><span className="block text-sm font-normal text-ink-2">Open in a new tab</span></span></a>
+        <div className="enter rounded-lg border border-line bg-surface shadow-soft">
+          {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-3 px-3.5 py-3 font-semibold transition-colors duration-200 hover:bg-sunk/60"><FileText className="size-5 shrink-0 text-accent" aria-hidden /><span className="min-w-0"><span className="block truncate">{p.file_name || 'Pattern PDF'}</span><span className="block text-sm font-normal text-ink-2">Open in a new tab</span></span></a>
             : <p className="flex min-h-12 items-center gap-3 px-3.5 py-3 text-ink-2"><FileText className="size-5 shrink-0" aria-hidden /><span className="min-w-0 truncate">{url === null ? 'This file could not be found' : p.file_name || 'Pattern PDF'}</span></p>}
           <div className="flex gap-1 border-t border-line p-1.5"><Button size="sm" variant="ghost" icon={Upload} busy={busy} onClick={() => input.current?.click()}>Replace</Button><Button size="sm" variant="ghost" icon={X} disabled={busy} onClick={() => void remove()}>Remove</Button></div>
         </div>
       ) : <button type="button" disabled={busy} onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void take(e.dataTransfer.files[0]) }} className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-line-strong/70 px-4 py-5 text-ink-2 transition-colors hover:border-chalk hover:text-ink">{busy ? <><LoaderCircle className="size-5 animate-spin" aria-hidden />Uploading</> : <><FileText className="size-5" aria-hidden /><span className="font-semibold">Attach a PDF</span><span className="text-sm">up to 20 MB</span></>}</button>}
-      {problem && <p role="alert" className="mt-1.5 text-sm text-bad">{problem}</p>}
+      {problem && <p role="alert" className="enter mt-1.5 text-sm text-bad">{problem}</p>}
     </div>
   )
 }

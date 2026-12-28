@@ -9,8 +9,8 @@ export function SaveStatus({ state, retry }: { state: SaveState; retry: () => vo
   return (
     <span role="status" className="flex min-h-10 items-center gap-1.5 text-sm text-ink-2 empty:-mr-1.5">
       {state === 'saving' && <><LoaderCircle className="size-3.5 animate-spin" aria-hidden />Saving</>}
-      {state === 'saved' && <><Check className="size-3.5 text-good" aria-hidden />Saved</>}
-      {state === 'error' && <><TriangleAlert className="size-3.5 text-bad" aria-hidden /><span className="text-bad">Not saved</span><button type="button" onClick={retry} className="min-h-10 px-1 font-semibold text-ink underline">Try again</button></>}
+      {state === 'saved' && <><Check className="pop-in size-3.5 text-good" strokeWidth={3} aria-hidden />Saved</>}
+      {state === 'error' && <><TriangleAlert className="pop-in size-3.5 text-bad" aria-hidden /><span className="text-bad">Not saved</span><button type="button" onClick={retry} className="min-h-10 px-1 font-semibold text-ink underline">Try again</button></>}
     </span>
   )
 }

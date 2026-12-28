@@ -3,8 +3,10 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { createRow, updateRow, useProjectMap, useRows } from '@/lib/db'
 import { daysUntil, plural, today } from '@/lib/format'
+import { useGlide, useStagger } from '@/lib/motion'
 import type { Task, TaskStatus } from '@/lib/types'
 import { Button, Chip, cx, DueChip, Panel, Skeleton } from '@/ui'
+import { Struck } from '@/pages/collection/moving'
 import { Trouble } from './Trouble'
 
 const SHOWN = 7
@@ -15,6 +17,7 @@ const rank = (t: Task, status: TaskStatus) => { const n = t.due_on ? daysUntil(t
 export function Focus() {
   const { rows, loading, error, retry } = useRows('tasks')
   const projects = useProjectMap()
+  const glide = useGlide<HTMLUListElement>(), stagger = useStagger(!loading)
   // Finished tasks stay in place, ticked, until she leaves the page: nothing jumps, and a slip is one tap to undo.
   const [ticked, setTicked] = useState<ReadonlyMap<string, TaskStatus>>(new Map())
   const list = useMemo(() => {
@@ -39,7 +42,7 @@ export function Focus() {
   return (
     <Panel title="Today’s focus" action={open > 0 ? <Link to="/planner?tab=tasks" className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">{open > SHOWN ? `See all ${open} tasks` : 'All tasks'}</Link> : undefined}>
       {loading ? <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11" />)}</div> : error ? <Trouble message={error} retry={retry} /> : (<>
-        {shown.length ? <ul className="-mx-2">{shown.map((t) => <TaskRow key={t.id} task={t} project={projects.get(t.project_id ?? '')?.title} onToggle={() => void toggle(t)} />)}</ul>
+        {shown.length ? <ul ref={glide} className={cx('relative -mx-2', stagger)}>{shown.map((t) => <TaskRow key={t.id} task={t} project={projects.get(t.project_id ?? '')?.title} onToggle={() => void toggle(t)} />)}</ul>
           : <p className="py-3 text-ink-2">{rows.length ? `All clear. You’ve finished ${plural(rows.length, 'task')}.` : 'Nothing on the list. Write down the first thing you want to get done.'}</p>}
         <AddTask />
       </>)}
@@ -50,10 +53,10 @@ export function Focus() {
 function TaskRow({ task: t, project, onToggle }: { task: Task; project?: string; onToggle: () => void }) {
   const done = t.status === 'done'
   return (
-    <li>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-sunk/60">
-        <input type="checkbox" checked={done} onChange={onToggle} className="size-5 shrink-0 cursor-pointer accent-[var(--wine)]" />
-        <span className="min-w-0 flex-1"><span className={cx('block font-medium break-words', done && 'text-ink-2 line-through')}>{t.title}</span>{project && <span className="block truncate text-sm text-ink-2">{project}</span>}</span>
+    <li data-flip={t.id}>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 transition-colors duration-200 hover:bg-sunk/60">
+        <input type="checkbox" checked={done} onChange={onToggle} className="size-5" />
+        <span className="min-w-0 flex-1"><span className={cx('block font-medium break-words transition-colors duration-300', done && 'text-ink-2')}><Struck done={done}>{t.title}</Struck></span>{project && <span className="block truncate text-sm text-ink-2">{project}</span>}</span>
         {!done && t.status === 'doing' && <Chip tone="chalk">Doing</Chip>}
         {!done && t.priority === 'high' && <Chip tone="wine">High</Chip>}
         {!done && <DueChip day={t.due_on} />}

@@ -26,7 +26,7 @@ export async function seed(url) {
   const must = async (p) => { const { data, error } = await p; if (error) throw new Error(error.message); return data }
   const { user } = await must(sb.auth.signUp(LOCAL_USER))
   await must(sb.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE, owner_name: 'Ariba' }))
-  await must(sb.from('profiles').update({ university: 'School of Fashion Design', program: 'BA Fashion Design, year 3' }).eq('id', user.id))
+  await must(sb.from('profiles').update({ university: 'School of Fashion Design', program: 'BA Fashion Design, year 3', onboarded_at: new Date(Date.now() - 60 * 86_400_000).toISOString() }).eq('id', user.id))
   const pic = async (folder, a, b, s) => {
     const path = `${folder}/${crypto.randomUUID()}.png`, blob = new Blob([cloth(a, b, s)], { type: 'image/png' })
     await must(sb.storage.from('studio').upload(path, blob)); await must(sb.storage.from('studio').upload(path.replace('.png', '.thumb.webp'), blob)); return path

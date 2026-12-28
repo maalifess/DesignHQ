@@ -3,11 +3,18 @@ export interface Swatch { name: string; hex: string }
 interface Base { id: string; created_at: string; updated_at: string }
 interface Trashable { deleted_at: string | null }
 
+/** What she told us in the welcome. Everything is optional. */
+export interface About {
+  level?: 'studying' | 'working' | 'love' | 'teaching'
+  makes?: string[]; palette?: Swatch[]; best_time?: 'morning' | 'afternoon' | 'evening' | 'night'
+  weekly_hours?: number; focus?: string[]; steps_hidden?: boolean
+}
 export interface Profile extends Base {
   full_name: string | null; display_name: string | null; university: string | null; program: string | null
   bio: string | null; avatar_path: string | null; units: 'cm' | 'in'; currency: string; week_starts_on: number
   portfolio_slug: string | null; portfolio_title: string | null; portfolio_bio: string | null
   portfolio_email: string | null; portfolio_instagram: string | null; portfolio_published: boolean
+  onboarded_at: string | null; about: About
 }
 /** A collection. `season` holds the course or season text; `stage_num` is 1–9, see STAGES. */
 export interface Project extends Base, Trashable {

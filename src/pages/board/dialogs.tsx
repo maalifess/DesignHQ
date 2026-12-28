@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useProjectMap, useRows } from '@/lib/db'
 import { plural } from '@/lib/format'
 import { colourName, extractPalette, isHex } from '@/lib/images'
+import { useStagger } from '@/lib/motion'
 import type { Inspiration, Swatch } from '@/lib/types'
 import { Button, cx, Dialog, EmptyState, ErrorState, Field, Input, LinkButton, ProjectSelect, SearchInput, Skeleton, Spinner, StudioImage } from '@/ui'
 import { mergePalette } from './model'
@@ -18,9 +19,9 @@ export function PictureColours({ path, onClose, onChips, onPalette }: { path: st
   return (
     <Dialog open onClose={onClose} title="Colours in this picture" footer={<><Button icon={Palette} disabled={!picked.length} onClick={() => onPalette(picked)}>Save to palette</Button><Button variant="primary" icon={Plus} disabled={!picked.length} onClick={() => onChips(picked)}>Add as chips</Button></>}>
       <div className="grid gap-5 sm:grid-cols-[11rem_1fr]">
-        <StudioImage path={path} alt="The picture you selected" className="h-44 w-full rounded-lg" />
-        {!found ? <Spinner label="Reading colours" /> : !found.length ? <p className="text-ink-2">No colours could be read from this picture.</p> : <ul className="grid grid-cols-2 content-start gap-2">{found.map((c) => { const on = !off.has(c.hex); return (
-          <li key={c.hex}><button type="button" aria-pressed={on} onClick={() => setOff((s) => { const n = new Set(s); if (!n.delete(c.hex)) n.add(c.hex); return n })} className={cx('flex min-h-11 w-full items-center gap-2.5 rounded-md border px-2 text-left text-sm', on ? 'border-line-strong bg-raised' : 'border-line opacity-60')}><span className="flex size-7 shrink-0 items-center justify-center rounded-xs border border-ink/15" style={{ background: c.hex }}>{on && <Check className="size-4 rounded-full bg-white p-0.5 text-[#2a1019]" aria-hidden />}</span><span className="min-w-0 truncate">{c.name}</span></button></li>) })}</ul>}
+        <StudioImage path={path} alt="The picture you selected" className="h-44 w-full rounded-xl" />
+        {!found ? <Spinner label="Reading colours" /> : !found.length ? <p className="text-ink-2">No colours could be read from this picture.</p> : <ul className="grid grid-cols-2 content-start gap-2">{found.map((c, n) => { const on = !off.has(c.hex); return (
+          <li key={c.hex} style={{ transitionDelay: `${n * 45}ms` }} className="transition-[translate,scale,opacity] duration-450 ease-spring starting:-translate-y-6 starting:scale-60 starting:opacity-0 sm:starting:-translate-x-16 sm:starting:translate-y-0"><button type="button" aria-pressed={on} onClick={() => setOff((s) => { const n = new Set(s); if (!n.delete(c.hex)) n.add(c.hex); return n })} className={cx('flex min-h-11 w-full items-center gap-2.5 rounded-md border px-2 text-left text-sm transition-[border-color,background-color,opacity,scale] duration-200 active:scale-97', on ? 'border-line-strong bg-raised' : 'border-line opacity-60')}><span className={cx('flex size-7 shrink-0 items-center justify-center rounded-xs border border-ink/15 transition-[scale] duration-300 ease-spring', !on && 'scale-80')} style={{ background: c.hex }}>{on && <Check className="pop-in size-4 rounded-full bg-white p-0.5 text-[#2a1019]" aria-hidden />}</span><span className="min-w-0 truncate">{c.name}</span></button></li>) })}</ul>}
       </div>
     </Dialog>
   )
@@ -36,7 +37,7 @@ export function ColourDialog({ start, quick, action, onClose, onUse, onPalette }
       <div className="space-y-4">
         <div className="flex items-end gap-3"><input type="color" aria-label="Pick a colour" value={full ?? '#888888'} onChange={(e) => setHex(e.target.value)} className="h-16 w-20 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-surface p-1" /><Field label="Colour code" className="flex-1" error={full ? null : 'Use six letters or numbers, like #7a0c26.'}><Input value={hex} onChange={(e) => setHex(e.target.value)} autoComplete="off" spellCheck={false} /></Field></div>
         <Field label="Name" optional><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={full ? colourName(full) : ''} maxLength={60} /></Field>
-        {quick.length > 0 && <div><p className="mb-2 text-sm font-semibold">From your palettes</p><div className="flex flex-wrap gap-1.5">{quick.filter((c) => isHex(c.hex)).map((c) => <button key={c.hex} type="button" aria-label={`Use ${c.name || c.hex}`} title={c.name} onClick={() => { setHex(c.hex); setName(c.name) }} className="size-10 rounded-sm border border-ink/15" style={{ background: c.hex }} />)}</div></div>}
+        {quick.length > 0 && <div><p className="mb-2 text-sm font-semibold">From your palettes</p><div className="flex flex-wrap gap-1.5">{quick.filter((c) => isHex(c.hex)).map((c) => <button key={c.hex} type="button" aria-label={`Use ${c.name || c.hex}`} title={c.name} onClick={() => { setHex(c.hex); setName(c.name) }} className="size-10 rounded-sm border border-ink/15 transition-[scale,box-shadow] duration-200 ease-out hover:scale-108 hover:shadow-lift active:scale-94" style={{ background: c.hex }} />)}</div></div>}
       </div>
     </Dialog>
   )
@@ -49,7 +50,7 @@ export function useQuickColours(palette: Swatch[], projectId: string | null) {
 /** Choose saved pictures to place on the board. */
 export function InspirationPicker({ onClose, onPick }: { onClose: () => void; onPick: (rows: Inspiration[]) => void }) {
   const { rows, loading, error, retry } = useRows('inspiration')
-  const [q, setQ] = useState(''), [on, setOn] = useState<string[]>([])
+  const [q, setQ] = useState(''), [on, setOn] = useState<string[]>([]), stagger = useStagger(!loading)
   const shown = rows.filter((r) => matches(r, q)), picked = on.flatMap((id) => rows.find((r) => r.id === id) ?? [])
   return (
     <Dialog open onClose={onClose} title="Add from Inspiration" size="lg" footer={<Button variant="primary" disabled={!picked.length} onClick={() => onPick(picked)}>{picked.length ? `Add ${plural(picked.length, 'picture')}` : 'Add pictures'}</Button>}>
@@ -57,8 +58,8 @@ export function InspirationPicker({ onClose, onPick }: { onClose: () => void; on
         : !rows.length ? <EmptyState icon={Palette} title="No inspiration saved yet" action={<LinkButton to="/boards?view=inspiration">Open Inspiration</LinkButton>}>Save pictures you like there, then place them on any board.</EmptyState> : <>
           <SearchInput value={q} onChange={setQ} label="Search inspiration" className="mb-3" />
           {!shown.length && <p className="py-8 text-center text-ink-2">Nothing matches “{q}”.</p>}
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">{shown.map((r) => { const n = on.indexOf(r.id); return (
-            <li key={r.id}><button type="button" aria-pressed={n >= 0} aria-label={r.title || 'Untitled picture'} onClick={() => setOn((s) => (n >= 0 ? s.filter((x) => x !== r.id) : [...s, r.id]))} className={cx('relative block aspect-square w-full overflow-hidden rounded-lg', n >= 0 && 'outline-3 outline-offset-2 outline-wine')}><StudioImage path={r.image_path} alt="" className="size-full" />{n >= 0 && <span className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-wine text-xs font-bold text-on-wine">{n + 1}</span>}</button></li>) })}</ul></>}
+          <ul className={cx('grid grid-cols-3 gap-2 sm:grid-cols-5', stagger)}>{shown.map((r) => { const n = on.indexOf(r.id); return (
+            <li key={r.id}><button type="button" aria-pressed={n >= 0} aria-label={r.title || 'Untitled picture'} onClick={() => setOn((s) => (n >= 0 ? s.filter((x) => x !== r.id) : [...s, r.id]))} className={cx('group relative block aspect-square w-full overflow-hidden rounded-lg outline-3 outline-offset-2 transition-[outline-color,scale] duration-200 active:scale-95', n >= 0 ? 'scale-95 outline-wine' : 'outline-transparent focus-visible:outline-chalk')}><StudioImage path={r.image_path} alt="" className="size-full" />{n >= 0 && <span className="pop-in absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-wine text-xs font-bold text-on-wine">{n + 1}</span>}</button></li>) })}</ul></>}
     </Dialog>
   )
 }
