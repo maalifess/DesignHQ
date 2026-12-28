@@ -1,43 +1,35 @@
 import assert from 'node:assert/strict'
-import { LOCAL_SETUP_CODE } from '../../scripts/local/backend.mjs'
 import { ownStudio } from './kit.mjs'
 
-// Needs a studio nobody has claimed, so it runs its own empty copy of the app.
+// Signing up and in with an email address, on an empty copy of the app.
 export default async function (open) {
-  const { app, backend, stop } = await ownStudio(5197)
+  const { app, stop } = await ownStudio(5197)
   let s
   try {
     s = await open({ signIn: false })
     const { page } = s
     const fill = async (email, password, button) => { await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(password); await page.getByRole('button', { name: button, exact: true }).click() }
     await page.goto(`${app}/collections`)
-    await page.getByRole('button', { name: 'Set up the studio' }).click()
+    await page.getByRole('button', { name: 'Create an account' }).click()
     await fill('me@example.test', 'short', 'Create account')
     await page.getByText('Use at least 10 characters').waitFor()
     await fill('me@example.test', 'long-enough-pw', 'Create account')
-    await page.getByRole('heading', { name: 'Claim the studio' }).waitFor()
-    await page.getByLabel('Setup code').fill('wrong')
-    await page.getByRole('button', { name: 'Open the studio' }).click()
-    await page.getByText('That setup code is not right').waitFor()
-    await page.getByLabel('Setup code').fill(LOCAL_SETUP_CODE)
-    await page.getByRole('button', { name: 'Open the studio' }).click()
     await page.getByRole('button', { name: 'Skip the questions' }).click()
     await page.getByRole('navigation', { name: 'Main' }).first().waitFor()
+    // Without a saved name it carries the app's own, and nobody is greeted by a name that isn't theirs.
+    await page.getByRole('link', { name: 'Ariba’s Atelier, home' }).waitFor()
+    assert.match(await page.getByRole('heading', { level: 1 }).innerText(), /^[A-Z][a-z ]+$/)
     await page.reload()
     await page.getByRole('navigation', { name: 'Main' }).first().waitFor()
     await page.getByRole('button', { name: 'Sign out' }).first().click()
     await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Set up the studio' }).count(), 0, 'set-up is hidden once claimed')
     await fill('me@example.test', 'not-my-password', 'Sign in')
     await page.getByText("That email and password don't match").waitFor()
 
-    // A second account can exist but gets nothing.
-    const { createClient } = await import('@supabase/supabase-js')
-    await createClient(backend, 'local', { auth: { persistSession: false } }).auth.signUp({ email: 'other@example.test', password: 'long-enough-pw' })
-    await fill('other@example.test', 'long-enough-pw', 'Sign in')
-    await page.getByRole('heading', { name: 'This studio is private' }).waitFor()
-    await page.getByRole('button', { name: 'Sign out' }).click()
-    await fill('me@example.test', 'long-enough-pw', 'Sign in')
+    // The next person to sign up gets in just the same.
+    await page.getByRole('button', { name: 'Create an account' }).click()
+    await fill('other@example.test', 'long-enough-pw', 'Create account')
+    await page.getByRole('button', { name: 'Skip the questions' }).click()
     await page.getByRole('navigation', { name: 'Main' }).first().waitFor()
 
     // Coming back through an email link that has been used up says so, once.
@@ -57,6 +49,12 @@ export default async function (open) {
     await page.getByRole('button', { name: 'Create an account' }).click()
     await fill('me@example.test', 'long-enough-pw', 'Create account')
     await page.getByText('That email already has an account').waitFor()
+
+    // Supabase's own email service turns most people away. That has to send them to Google, not to a dead end.
+    await page.unroute('**/auth/v1/signup*')
+    await page.route('**/auth/v1/signup*', (r) => r.fulfill({ status: 400, json: { code: 'email_address_not_authorized', error_code: 'email_address_not_authorized', msg: 'Email address "new@example.test" cannot be used as it is not authorized' }, headers: { 'access-control-allow-origin': '*' } }))
+    await fill('new@example.test', 'long-enough-pw', 'Create account')
+    await page.getByText('Continue with Google instead').waitFor()
     assert.deepEqual(s.problems.filter((p) => !/status of 4/.test(p)), [])
   } finally { await s?.close(); stop() }
 }

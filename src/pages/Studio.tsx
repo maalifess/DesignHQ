@@ -86,7 +86,7 @@ function Greeting() {
   })
   return (
     <div className="px-5 sm:px-8">
-      <h1 className="enter font-display text-3xl leading-tight font-bold break-words sm:text-5xl">{greeting(hour)}, {name}</h1>
+      <h1 className="enter font-display text-3xl leading-tight font-bold break-words sm:text-5xl">{greeting(hour)}{name && `, ${name}`}</h1>
       {ready ? !failed && <p className="enter mt-1.5 max-w-2xl text-base text-ink-2 [animation-delay:80ms]">{line}</p> : <Skeleton className="mt-2.5 h-5 w-72 max-w-full" />}
       {ready && about.best_time === part && <p className="enter mt-3 flex w-fit items-start gap-2 rounded-2xl bg-tape-soft px-3 py-1.5 text-sm font-medium text-tape-ink [animation-delay:200ms]"><Sky className="mt-0.5 size-4 shrink-0" aria-hidden />{cheer}</p>}
     </div>

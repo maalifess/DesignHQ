@@ -16,7 +16,7 @@ export function PageDetails({ profile, save, publish, onClose }: { profile: Prof
   const slug = slugify(f.slug)
   const slugError = slug.length < 3 ? 'Use at least 3 letters or numbers.' : taken === slug ? 'That address is taken. Try another one.' : null
   const emailError = f.email.trim() && !cleanEmail(f.email) ? 'That email address doesn’t look right.' : null
-  const instaError = f.instagram.trim() && !instagramHandle(f.instagram) ? 'Use your Instagram name, such as @ariba, or a link to your profile.' : null
+  const instaError = f.instagram.trim() && !instagramHandle(f.instagram) ? 'Use your Instagram name, such as @yourname, or a link to your profile.' : null
   const moved = Boolean(profile.portfolio_published && profile.portfolio_slug && slug !== profile.portfolio_slug)
   const submit = async () => {
     if (slugError || emailError || instaError || busy) return

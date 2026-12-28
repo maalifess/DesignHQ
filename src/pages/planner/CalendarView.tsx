@@ -145,7 +145,7 @@ export function CalendarView() {
   const exportIcs = () => {
     const ahead = items.filter((i) => i.day >= today() && !i.done)
     if (!ahead.length) return toast.info('There is nothing coming up to export')
-    download('ariba-studio-dates.ics', buildIcs(ahead.map((i) => ({ id: `${i.table}-${i.row.id}`, day: i.day, time: i.time, category: KIND[i.type].label, title: i.type === 'collection' ? `${i.title} due` : i.title, detail: [i.table === 'deadlines' ? i.row.detail : i.table === 'tasks' ? i.row.notes : '', i.table !== 'projects' && i.project ? `Collection: ${i.project.title}` : ''].filter(Boolean).join('\n') }))), 'text/calendar;charset=utf-8')
+    download('studio-dates.ics', buildIcs(ahead.map((i) => ({ id: `${i.table}-${i.row.id}`, day: i.day, time: i.time, category: KIND[i.type].label, title: i.type === 'collection' ? `${i.title} due` : i.title, detail: [i.table === 'deadlines' ? i.row.detail : i.table === 'tasks' ? i.row.notes : '', i.table !== 'projects' && i.project ? `Collection: ${i.project.title}` : ''].filter(Boolean).join('\n') }))), 'text/calendar;charset=utf-8')
     toast.ok(`Exported ${plural(ahead.length, 'date')}`)
   }
 

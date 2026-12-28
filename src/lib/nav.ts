@@ -11,4 +11,9 @@ export function useNewParam(open: (projectId: string | null) => void) {
     setParams((p) => { p.delete('new'); p.delete('project'); return p }, { replace: true })
   }, [wants]) // eslint-disable-line react-hooks/exhaustive-deps
 }
-export const useTitle = (title: string) => useEffect(() => { document.title = `${title} | Ariba's Atelier` }, [title])
+
+/** The app's own name: on the way in and in the browser tab, whoever is signed in. */
+export const BRAND = 'Ariba’s Atelier'
+/** A studio carries the name its owner saved, or the app's until they save one. */
+export const studioName = (name: string) => (name ? `${name}’s Atelier` : BRAND)
+export const useTitle = (title: string) => useEffect(() => { document.title = `${title} | ${BRAND}` }, [title])

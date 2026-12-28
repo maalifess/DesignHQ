@@ -46,6 +46,14 @@ async function loadAll(table: TableName, columns = '*'): Promise<Raw[]> {
     if (data.length < page) return out
   }
 }
+const signedInAs = async () => (await supabase.auth.getSession()).data.session?.user.id ?? ''
+/** Always the same new id for the same words. */
+export async function idFor(words: string): Promise<string> {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(words)))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+}
+/** What something from another account is called in this one. An id can only be used once, and the other account still has it. */
+export const copyId = async (id: string) => idFor(`${await signedInAs()}:${id.toLowerCase()}`)
 /** Ids already in the studio, including things in the trash. */
 export const existingIds = async (table: BackupTable) => new Set((await loadAll(table, 'id')).map((r) => r.id))
 
@@ -71,7 +79,7 @@ export async function makeBackup(withPictures: boolean, progress: Progress): Pro
   const tables: Record<string, Raw[]> = {}
   for (const t of ['profiles', ...TABLES] as const) tables[t] = await loadAll(t)
   const rows = TABLES.reduce((n, t) => n + tables[t].length, 0)
-  const parts: string[] = [JSON.stringify({ app: 'ariba-atelier', version: 1, exported_at: new Date().toISOString(), tables }).slice(0, -1)]
+  const parts: string[] = [JSON.stringify({ app: 'ariba-atelier', version: 1, exported_at: new Date().toISOString(), account: await signedInAs(), tables }).slice(0, -1)]
   let pictures = 0, missing = 0
   if (withPictures) {
     const { portfolio_pieces, ...rest } = tables
@@ -97,7 +105,8 @@ export async function makeBackup(withPictures: boolean, progress: Progress): Pro
 
 // ── Restore ─────────────────────────────────────────────────────────────────
 interface BackupFile { bucket: Bucket; path: string; data: string }
-export interface Backup { exported_at: string; tables: Record<BackupTable, Raw[]>; files: BackupFile[]; unreadable: number }
+/** `copy` means it was made in another account, so everything in it is added as a copy. */
+export interface Backup { exported_at: string; tables: Record<BackupTable, Raw[]>; files: BackupFile[]; unreadable: number; copy: boolean }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
@@ -105,10 +114,10 @@ const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typ
 export async function readBackup(file: File): Promise<Backup> {
   let raw: unknown
   try { raw = JSON.parse(await file.text()) } catch { throw new Error('That file could not be read. Choose a backup that was downloaded from this page.') }
-  if (!isObject(raw) || raw.app !== 'ariba-atelier' || !isObject(raw.tables)) throw new Error('That file is not a backup of this studio.')
+  if (!isObject(raw) || raw.app !== 'ariba-atelier' || !isObject(raw.tables)) throw new Error('That file is not a backup of a studio.')
   if (raw.version !== 1) throw new Error('That backup was made by a newer version of the studio. Reload this page and try again.')
   let unreadable = 0
-  const tables = {} as Record<BackupTable, Raw[]>
+  let tables = {} as Record<BackupTable, Raw[]>
   for (const t of TABLES) {
     const list = raw.tables[t] ?? []
     if (!Array.isArray(list)) throw new Error(`That backup is damaged: its ${TABLE_NAMES[t][1]} can't be read.`)
@@ -119,8 +128,20 @@ export async function readBackup(file: File): Promise<Backup> {
     }
     tables[t] = [...good.values()]
   }
-  const files = (Array.isArray(raw.files) ? raw.files : []).filter((f): f is BackupFile => isObject(f) && (f.bucket === 'studio' || f.bucket === 'portfolio') && typeof f.path === 'string' && FILE.test(f.path) && typeof f.data === 'string' && /^data:(image\/(png|jpeg|webp|gif)|application\/pdf)[;,]/.test(f.data))
-  return { exported_at: typeof raw.exported_at === 'string' && !isNaN(Date.parse(raw.exported_at)) ? raw.exported_at : new Date().toISOString(), tables, files, unreadable }
+  let files = (Array.isArray(raw.files) ? raw.files : []).filter((f): f is BackupFile => isObject(f) && (f.bucket === 'studio' || f.bucket === 'portfolio') && typeof f.path === 'string' && FILE.test(f.path) && typeof f.data === 'string' && /^data:(image\/(png|jpeg|webp|gif)|application\/pdf)[;,]/.test(f.data))
+  // Backups from before accounts were noted down still have the profile in them.
+  const me = await signedInAs(), from = typeof raw.account === 'string' ? [raw.account] : (Array.isArray(raw.tables.profiles) ? raw.tables.profiles : []).map((p) => (isObject(p) ? p.id : null))
+  const copy = from.length > 0 && !from.includes(me)
+  if (copy) ({ tables, files } = await asCopies(tables, files))
+  return { exported_at: typeof raw.exported_at === 'string' && !isNaN(Date.parse(raw.exported_at)) ? raw.exported_at : new Date().toISOString(), tables, files, unreadable, copy }
+}
+/** Gives every item and file a new id, the same one each time, and keeps what points at what. Restoring twice still adds nothing twice. */
+async function asCopies(tables: Record<BackupTable, Raw[]>, files: BackupFile[]) {
+  const fileId = (path: string) => path.slice(path.indexOf('/') + 1, path.lastIndexOf('.')).toLowerCase()
+  const old = new Set([...Object.values(tables).flat().map((r) => r.id), ...[...filePaths(tables), ...files.map((f) => f.path)].map(fileId)])
+  const next = new Map(await Promise.all([...old].map(async (id) => [id, await copyId(id)] as const)))
+  const swap = (text: string) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => next.get(id.toLowerCase()) ?? id)
+  return { tables: JSON.parse(swap(JSON.stringify(tables))) as typeof tables, files: files.map((f) => ({ ...f, path: swap(f.path) })) }
 }
 export interface Plan { table: BackupTable; add: number; have: number }
 export async function planRestore(b: Backup): Promise<Plan[]> {

@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, useRef } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { AuthError, Claim, NewPassword, NotOwner, Offered, SignIn } from '@/app/AuthScreens'
+import { AuthError, NewPassword, SignIn } from '@/app/AuthScreens'
 import { ErrorBoundary } from '@/app/ErrorBoundary'
 import { Layout } from '@/app/Layout'
 import { Toaster } from '@/app/Toaster'
@@ -29,7 +29,7 @@ const Settings = lazy(() => import('@/pages/Settings'))
 const PublicPortfolio = lazy(() => import('@/pages/PublicPortfolio'))
 
 function Gate() {
-  const { status, welcome } = useAuth()
+  const { status, welcome, userId } = useAuth()
   const again = useLocation().pathname === '/welcome'
   // While one screen of signing in leads to the next, it stays up until the answer is in.
   const last = useRef(status)
@@ -39,11 +39,8 @@ function Gate() {
     case 'loading': return <div className="grid min-h-dvh place-items-center"><Spinner label="Opening the studio" /></div>
     case 'signed-out': return <SignIn />
     case 'recovery': return <NewPassword />
-    case 'unclaimed': return <Claim />
-    case 'offered': return <Offered />
-    case 'not-owner': return <NotOwner />
     case 'error': return <AuthError />
-    case 'ready': return welcome || again ? <Welcome again={!welcome} /> : <Layout />
+    case 'ready': return welcome || again ? <Welcome again={!welcome} /> : <Layout key={userId} />
   }
 }
 const OldProject = () => <Navigate to={`/collections/${useParams().id}`} replace />

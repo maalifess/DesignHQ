@@ -28,7 +28,7 @@ export async function open({ width = 1360, height = 860, theme = 'light', signIn
   return { browser, context, page, problems, overflow, go: (p) => page.goto(app + p), close: () => browser.close() }
 }
 
-/** A studio of its own: for tests about signing up, which need one nobody has claimed, or that empty the trash. */
+/** A studio of its own: for tests about signing up, or that empty the trash. */
 export async function ownStudio(port, { empty = true } = {}) {
   const server = spawn(process.execPath, [fileURLToPath(new URL('../../scripts/local/dev.mjs', import.meta.url)), ...(empty ? ['--empty'] : [])], { env: { ...process.env, APP_PORT: String(port), BACKEND_PORT: String(port + 49200) }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Local studio') && ok()); server.on('exit', () => no(new Error('local app did not start'))) })

@@ -27,7 +27,7 @@ function Avatar({ profile, save }: { profile: Profile; save: Save }) {
   return (
     <Panel><div className="flex flex-wrap items-center gap-5">
       {profile.avatar_path ? <StudioImage path={profile.avatar_path} alt="Your picture" className="size-24 rounded-full" /> : <span className="flex size-24 items-center justify-center rounded-full bg-blush text-accent"><UserRound className="size-10" aria-hidden /></span>}
-      <div className="min-w-0 flex-1"><h2 className="font-display text-2xl font-bold break-words">{profile.full_name || profile.display_name || 'Ariba'}</h2><p className="text-ink-2">{[profile.program, profile.university].filter(Boolean).join(' at ')}</p>
+      <div className="min-w-0 flex-1"><h2 className="font-display text-2xl font-bold break-words">{profile.full_name || profile.display_name || 'Add your name'}</h2><p className="text-ink-2">{[profile.program, profile.university].filter(Boolean).join(' at ')}</p>
         <div className="mt-3 flex flex-wrap gap-2"><input ref={input} type="file" accept="image/*" aria-label="Your picture" tabIndex={-1} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void change(f) }} /><Button size="sm" icon={ImagePlus} busy={busy} onClick={() => input.current?.click()}>{profile.avatar_path ? 'Change picture' : 'Add picture'}</Button>{profile.avatar_path && <Button size="sm" variant="ghost" icon={X} disabled={busy} onClick={() => void change(null)}>Remove</Button>}</div></div>
     </div></Panel>
   )

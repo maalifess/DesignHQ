@@ -1,6 +1,6 @@
 # Ariba's Atelier
 
-A private fashion design studio for one person. React, TypeScript, Vite and Tailwind on the front; Supabase (Postgres, sign-in, file storage, live updates) behind it.
+A private studio for fashion designers. Anyone can sign up, and each person gets a studio of their own that nobody else can see. React, TypeScript, Vite and Tailwind on the front; Supabase (Postgres, sign-in, file storage, live updates) behind it.
 
 ## What's inside
 
@@ -23,45 +23,51 @@ A private fashion design studio for one person. React, TypeScript, Vite and Tail
 
 ```
 npm install
-npm run dev:local    # sample data on this computer only, nothing touches the real studio
-npm run dev          # the real studio, using .env
+npm run dev:local    # sample data on this computer only, nothing touches the real site
+npm run dev          # the real site, using .env
 ```
 
 `dev:local` prints the address and the test sign-in.
 
 ## First-time setup
 
-The studio belongs to exactly one account. Create an account (or sign in), then enter the one-time setup code. After that, every other account is locked out. To replace a lost code before the studio is claimed, store the SHA-256 of a new one in `private.studio_setup`.
+There is nothing to claim and no code to enter. Whoever signs in gets a studio of their own, made the first time they open it.
 
 In Supabase, under Authentication, URL Configuration, set Site URL to the address of the live site and add the same address to Redirect URLs. Confirmation emails, password resets and Google all come back there.
 
 ### Sign in with Google
 
 1. In [Google Cloud](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of type "Web application". Under "Authorised redirect URIs" add `https://<project-ref>.supabase.co/auth/v1/callback`.
-2. In Supabase, under Authentication, Sign In / Providers, Google, switch it on and paste in the client ID and secret.
+2. In Google Cloud, under Google Auth Platform, Audience, publish the app. While it is in testing, only the test users listed there can sign in.
+3. In Supabase, under Authentication, Sign In / Providers, Google, switch it on and paste in the client ID and secret.
 
 Until then the button says that Google isn't switched on. Someone who signs in with Google using the email address of an existing, confirmed account gets that same account.
 
-### Giving the studio to someone else
+### Sign up with an email address
 
-The owner opens Settings, Account, and enters the other person's email address. When that person signs in with it, by Google or password, they choose to open the studio. Everything moves to them and the old account is locked out. It can be called off until they accept.
+Supabase's built-in email service only writes to members of the Supabase project, and only a few times an hour. For anyone else to sign up with an email address and password, or reset one, connect an email provider under Authentication, Emails, SMTP Settings. Until then the app points people to Google, which needs no email.
+
+### Moving work to another account
+
+In the old account, open Settings, Backup, and download a backup with pictures. Sign in to the other account and restore the file there. Everything is added as a copy, and restoring the same file twice adds nothing twice.
 
 ### The welcome
 
-The first time an owner opens the studio, nine questions set it up: name, level, favourite garments, colours, units and currency, best time of day, weekly goal, what to keep an eye on, theme, and a first collection. The answers live in `profiles.about`. They decide which garment types come first, the colours offered to new collections, the weekly goal and the first steps on the home page. They can be answered again from Settings.
+The first time someone opens their studio, nine questions set it up: name, level, favourite garments, colours, units and currency, best time of day, weekly goal, what to keep an eye on, theme, and a first collection. The answers live in `profiles.about`. They decide which garment types come first, the colours offered to new collections, the weekly goal and the first steps on the home page. They can be answered again from Settings.
 
 ## How data is protected
 
-- Every table has row level security that allows only the studio owner. Signed-out visitors have no table access at all.
-- Files sit in the private `studio` bucket and are shown through links that expire. Only pictures added to the portfolio are copied to the public `portfolio` bucket.
-- Outsiders can call `get_public_portfolio`, which returns nothing until the portfolio is published.
+- Every row belongs to an account, and row level security shows it to that account alone. Signed-out visitors have no table access at all.
+- Files belong to whoever uploaded them. They sit in the private `studio` bucket and are shown through links that expire. Only pictures added to the portfolio are copied to the public `portfolio` bucket.
+- Outsiders can call `get_public_portfolio`, which returns nothing until that person publishes their portfolio.
+- Deleting an account in Supabase deletes everything in its studio. Its files stay in storage until they are removed there.
 - Deleted items go to the trash and can be restored until deleted for good.
 
 ## Database
 
 Migrations are in `supabase/migrations`. The first one upgraded the original tables in place and copied them all to the `archive` schema, which the API can't reach.
 
-Apply new migrations before or together with the code that needs them. They can be run twice without harm.
+Apply new migrations before the code that needs them. `a_studio_each` gives everything made before it to the account that owned the studio then. It can be run twice without harm; the ones before it can't be run again after it, because they would bring back the single owner.
 
 ## Checks
 

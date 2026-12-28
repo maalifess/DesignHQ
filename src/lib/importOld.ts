@@ -1,6 +1,6 @@
 // The first version of this app kept work in the browser, and some of it may never have been saved anywhere else.
 // This finds what is missing and brings it in. The old copy in the browser is never changed or removed.
-import { existingIds, dataUrlToBlob, insertRows, type BackupTable, type Progress } from './backup'
+import { copyId, existingIds, dataUrlToBlob, idFor, insertRows, type BackupTable, type Progress } from './backup'
 import { addDays, today } from './format'
 import { isHex, loadBitmap, removeFiles, uploadImage } from './images'
 
@@ -16,8 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 async function toId(old: unknown, fallback: Old): Promise<string> {
   const s = text(old) || JSON.stringify(fallback)
   if (UUID.test(s)) return s.toLowerCase()
-  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('')
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`
+  return idFor(s)
 }
 const day = (v: unknown): string | null => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(v))
@@ -95,7 +94,13 @@ export async function findOldWork(): Promise<OldItem[]> {
   try { const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null'); state = raw?.state ?? raw } catch { return [] }
   if (!state || typeof state !== 'object') return []
   const skip = new Set(seen()), items = (await convert(state as Old)).filter((i) => !skip.has(i.id)), missing: OldItem[] = []
-  for (const table of new Set(items.map((i) => i.table))) { const have = await existingIds(table); missing.push(...items.filter((i) => i.table === table && !have.has(i.id))) }
+  const here: string[] = []
+  for (const table of new Set(items.map((i) => i.table))) {
+    const have = await existingIds(table)
+    for (const i of items.filter((x) => x.table === table)) if (have.has(i.id) || have.has(await copyId(i.id))) here.push(i.id); else missing.push(i)
+  }
+  // Once it is in somebody's studio, it isn't offered to the next person who signs in on this computer.
+  if (here.length) markSeen(here)
   return missing
 }
 export async function importOldWork(items: OldItem[], progress: Progress): Promise<OldReport> {
@@ -104,7 +109,7 @@ export async function importOldWork(items: OldItem[], progress: Progress): Promi
   let done = 0
   for (const item of [...items].sort((a, b) => Number(b.table === 'projects') - Number(a.table === 'projects'))) {
     const row = { ...item.row }
-    if (row.project_id && !projects.has(String(row.project_id))) row.project_id = null
+    if (row.project_id && !projects.has(String(row.project_id))) { const copy = await copyId(String(row.project_id)); row.project_id = projects.has(copy) ? copy : null }
     let path: string | null = item.image || null, uploaded: string | null = null
     if (item.image.startsWith('data:')) {
       let up = null
@@ -118,9 +123,11 @@ export async function importOldWork(items: OldItem[], progress: Progress): Promi
       const img = await loadBitmap(item.image).catch(() => null), w = 320
       row.items = [{ id: crypto.randomUUID(), type: 'image', path, x: 60, y: 60, w, h: img ? Math.round((w * img.naturalHeight) / img.naturalWidth) : 420, rotation: 0, z: 1 }]
     }
-    const [id] = await insertRows(item.table, [row])
+    let [id] = await insertRows(item.table, [row])
+    // The same item may already be in another account's studio, which has the use of its id.
+    if (!id) [id] = await insertRows(item.table, [{ ...row, id: await copyId(item.id) }])
     if (id) {
-      report.added++; markSeen([id])
+      report.added++; markSeen([item.id])
       if (item.table === 'projects') projects.add(id)
       if (item.guessed) report.guessedDates++
     } else { report.failed.push(item.title); void removeFiles([uploaded]) }

@@ -25,7 +25,7 @@ export const supabase = createClient(url || 'http://localhost', key || 'missing'
 export async function signInWithGoogle(): Promise<{ error: unknown }> {
   const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key ?? '' } })
   // Asked first, because Supabase answers with a page of code when Google hasn't been switched on.
-  if (res.ok && !(await res.json()).external?.google) return { error: new Error('Google sign-in isn’t switched on for this studio yet. Use your email and password for now.') }
+  if (res.ok && !(await res.json()).external?.google) return { error: new Error('Google sign-in isn’t switched on yet. Use your email and password for now.') }
   return supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin, queryParams: { prompt: 'select_account' } } })
 }
 
@@ -36,6 +36,9 @@ export function explain(error: unknown): string {
   if (/fetch|network|load failed/i.test(m)) return "Can't reach the studio. Check your internet connection and try again."
   if (/invalid login/i.test(m)) return "That email and password don't match."
   if (/email not confirmed/i.test(m)) return 'Open the confirmation link in your email first, then sign in.'
+  // Supabase's own email service only writes to the people who run the project, and only a few times an hour.
+  if (/address.*not authorized/i.test(m)) return 'We can’t send email to that address yet. Continue with Google instead, it needs no email from us.'
+  if (/email rate limit|over_email_send/i.test(`${m} ${e?.code}`)) return 'Too many emails have gone out in the last hour. Continue with Google instead, or try again later.'
   if (/already registered/i.test(m)) return 'That email already has an account. Sign in instead.'
   if (/jwt|token.*expired/i.test(m)) return 'You were signed out. Sign in again to keep working.'
   if (/row-level security|permission denied/i.test(m) || (e?.code === '42501' && !/studio/i.test(m))) return "This account isn't allowed to change that."

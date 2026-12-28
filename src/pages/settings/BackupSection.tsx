@@ -1,6 +1,7 @@
 import { Download, FolderOpen } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { makeBackup, planRestore, readBackup, restoreBackup, TABLE_NAMES, type Backup, type Plan, type RestoreReport } from '@/lib/backup'
+import { useAuth } from '@/lib/auth'
 import { formatDay, plural, toDay, today } from '@/lib/format'
 import { explain } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
@@ -9,11 +10,11 @@ import { Button, Panel, Switch } from '@/ui'
 export const Meter = ({ done, total, label }: { done: number; total: number; label: string }) => (
   <div className="mt-4"><p className="mb-1.5 text-sm font-semibold tabular-nums" role="status">{label}{total > 0 && ` ${done} of ${total}`}</p><div className="h-3.5 overflow-hidden rounded-xs bg-sunk"><div className="h-full bg-tape transition-[width]" style={{ width: `${total ? (done / total) * 100 : 4}%` }} /></div></div>
 )
-const LAST = 'atelier-last-backup'
 const size = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`)
 
 export function BackupSection() { return <div className="space-y-6"><Save /><Restore /></div> }
 function Save() {
+  const LAST = `atelier-last-backup-${useAuth().userId}`
   const [pictures, setPictures] = useState(true), [work, setWork] = useState<[number, number] | null>(null)
   const [note, setNote] = useState<string | null>(null), [last, setLast] = useState(() => localStorage.getItem(LAST))
   const run = async () => {
@@ -21,7 +22,7 @@ function Save() {
     try {
       const b = await makeBackup(pictures, (d, t) => setWork([d, t]))
       const url = URL.createObjectURL(b.blob), a = document.createElement('a')
-      a.href = url; a.download = `ariba-atelier-${today()}.json`; document.body.append(a); a.click(); a.remove()
+      a.href = url; a.download = `atelier-${today()}.json`; document.body.append(a); a.click(); a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem(LAST, today()); setLast(today())
       setNote(`Saved ${plural(b.rows, 'item')}${pictures ? ` and ${plural(b.pictures, 'file')}` : ' without pictures'} (${size(b.blob.size)}).${b.missing ? ` ${plural(b.missing, 'file')} could not be found and ${b.missing === 1 ? 'is' : 'are'} not in the backup.` : ''}`)
@@ -61,12 +62,13 @@ function Restore() {
   const added = report ? Object.values(report.added).reduce((a, b) => a + b, 0) : 0
   return (
     <Panel title="Restore from a backup">
-      <p className="text-ink-2">Puts back anything that is missing. Nothing you have now is changed or replaced, and your profile and portfolio settings stay as they are. Portfolio pieces come back hidden from your public page.</p>
+      <p className="text-ink-2">Puts back anything that is missing. Nothing you have now is changed or replaced, and your profile and portfolio settings stay as they are. A backup from another account works too. Portfolio pieces come back hidden from your public page.</p>
       <input ref={input} type="file" accept="application/json,.json" aria-label="Backup file" tabIndex={-1} className="sr-only" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = '' }} />
       {!file && <Button className="mt-4" icon={FolderOpen} busy={checking} onClick={() => input.current?.click()}>Choose a backup file</Button>}
       {error && <p role="alert" className="mt-4 rounded-md bg-bad-soft px-4 py-3 text-bad">{error}</p>}
       {file && <div className="mt-4 rounded-lg bg-sunk p-4">
         <p className="font-semibold break-all">{file.name}</p><p className="text-sm text-ink-2">Made {formatDay(toDay(new Date(file.backup.exported_at)), { year: true })}{file.backup.files.length ? `, with ${plural(file.backup.files.length, 'file')}` : ', without pictures'}</p>
+        {file.backup.copy && <p className="mt-3 max-w-xl rounded-lg bg-tape-soft px-3 py-2 text-sm text-tape-ink">This was made in another account. Everything in it is added here as a copy, and the other account keeps its own.{!file.backup.files.length && ' It has no pictures in it, so those will be missing. To bring them too, download it again there with pictures included.'}</p>}
         <table className="mt-3 w-full max-w-md text-sm"><thead><tr className="border-b border-line-strong text-left"><th className="py-1.5 font-semibold">In the backup</th><th className="py-1.5 text-right font-semibold">To add</th><th className="py-1.5 text-right font-semibold">Already here</th></tr></thead>
           <tbody>{file.plan.map((p) => <tr key={p.table} className="border-b border-line"><td className="py-1.5 first-letter:uppercase">{TABLE_NAMES[p.table][1]}</td><td className="py-1.5 text-right tabular-nums">{p.add}</td><td className="py-1.5 text-right text-ink-2 tabular-nums">{p.have}</td></tr>)}</tbody></table>
         {file.backup.unreadable > 0 && <p className="mt-3 text-sm text-bad">{plural(file.backup.unreadable, 'item')} in the file can’t be read and will be left out.</p>}

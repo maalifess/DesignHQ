@@ -2,13 +2,12 @@
 // Runs the real migrations on an in-memory Postgres (PGlite), including row level security,
 // and speaks the small part of the Supabase HTTP API that the app uses.
 import { createServer } from 'node:http'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { PGlite } from '@electric-sql/pglite'
 
 const migrationsDir = fileURLToPath(new URL('../../supabase/migrations/', import.meta.url))
-export const LOCAL_SETUP_CODE = 'local-setup-code'
 
 const SHIM = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin;
@@ -18,7 +17,7 @@ const SHIM = `
   grant usage on schema auth, storage, public to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, unique (bucket_id, name));
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner_id text, unique (bucket_id, name));
   alter table storage.objects enable row level security;
   grant all on storage.objects to anon, authenticated;
 `
@@ -29,16 +28,15 @@ const ident = (s) => {
 }
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 
-export async function createBackend({ port = 54399, legacySql = '' } = {}) {
+/** `before` runs things ahead of a migration, by file name, to test upgrading a studio that is already in use. */
+export async function createBackend({ port = 54399, legacySql = '', before = {} } = {}) {
   const db = new PGlite()
   await db.exec(SHIM)
   if (legacySql) await db.exec(legacySql)
   for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+    await before[f.slice(0, -4)]?.(db)
     await db.exec(readFileSync(migrationsDir + f, 'utf8'))
   }
-  await db.query(`insert into private.studio_setup (code_sha256) values ($1) on conflict do nothing`, [
-    createHash('sha256').update(LOCAL_SETUP_CODE).digest('hex'),
-  ])
 
   const users = new Map() // email -> { id, email, password }
   const files = new Map() // bucket/name -> { type, body }
@@ -123,8 +121,9 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
     if (path === 'signup') {
       const email = String(body.email).toLowerCase()
       if (users.has(email)) return { status: 422, json: { code: 'user_already_exists', error_code: 'user_already_exists', msg: 'User already registered' } }
-      const u = { id: randomUUID(), email, password: body.password }
-      await db.query('insert into auth.users (id, email) values ($1, $2)', [u.id, email])
+      // An account that was put straight into the database keeps its id.
+      const { rows: [{ id }] } = await db.query('insert into auth.users (email) values ($1) on conflict (email) do update set email = excluded.email returning id', [email])
+      const u = { id, email, password: body.password }
       users.set(email, u)
       return { json: session(u) }
     }
@@ -168,7 +167,8 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
     const visible = async (bucket, names) => new Set((await asRole(uid, (tx) => tx.query('select name from storage.objects where bucket_id = $1 and name = any($2)', [bucket, names]))).rows.map((r) => r.name))
     if (req.method === 'GET') {
       const key = path.replace(/^(sign|public|authenticated)\//, '')
-      const f = files.get(key)
+      const f = files.get(key), [bucket, ...name] = key.split('/')
+      if (!/^(sign|public)\//.test(path) && !(await visible(bucket, [name.join('/')])).size) return { status: 400, json: { message: 'Object not found' } }
       if (!f || (path.startsWith('public/') && !key.startsWith('portfolio/')) || (path.startsWith('sign/') && !url.searchParams.get('token'))) return { status: 404, json: { message: 'Object not found' } }
       return { raw: f.body, type: f.type }
     }
@@ -179,7 +179,7 @@ export async function createBackend({ port = 54399, legacySql = '' } = {}) {
       return { json: paths.map((p) => (ok.has(p) ? { path: p, error: null, signedURL: `/object/sign/${bucket}/${p}?token=local` } : { path: p, error: 'Either the object does not exist or you do not have access to it', signedURL: null })) }
     }
     const put = async (bucket, name, file) => {
-      await asRole(uid, (tx) => tx.query('insert into storage.objects (bucket_id, name) values ($1, $2)', [bucket, name]))
+      await asRole(uid, (tx) => tx.query('insert into storage.objects (bucket_id, name, owner_id) values ($1, $2, $3)', [bucket, name, uid]))
       files.set(`${bucket}/${name}`, file)
     }
     if (path === 'copy') {

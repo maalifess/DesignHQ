@@ -126,9 +126,10 @@ export default async function (open) {
     await page.getByRole('button', { name: `Delete ${old} pattern forever` }).click(); await page.getByRole('button', { name: 'Delete forever', exact: true }).last().click(); await toast('Deleted forever')
     await page.getByRole('button', { name: 'Empty trash' }).click(); await page.getByRole('heading', { name: 'Delete 6 things forever?' }).waitFor()
     await page.getByRole('button', { name: 'Delete 6 things' }).click(); await page.getByRole('heading', { name: 'The trash is empty' }).waitFor()
+    await toast('Trash emptied') // the files go last, so leaving any sooner would keep some
 
     await go('/settings?section=backup')
-    await page.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"other"}') }); await page.getByText('That file is not a backup of this studio.').waitFor()
+    await page.getByLabel('Backup file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"other"}') }); await page.getByText('That file is not a backup of a studio.').waitFor()
     await page.getByLabel('Backup file').setInputFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
     await page.getByRole('button', { name: 'Add 7 items' }).click()
     await page.getByText('Added 7 items and put back 1 file.').waitFor({ timeout: 20000 }).catch(async () => assert.fail(`Restore said: ${(await page.locator('main').innerText()).slice(-400)}`)); await page.getByText('Skipped 1 item already here.').waitFor()

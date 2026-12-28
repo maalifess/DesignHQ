@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createClient } from '@supabase/supabase-js'
-import { createBackend, LOCAL_SETUP_CODE } from '../scripts/local/backend.mjs'
+import { createBackend } from '../scripts/local/backend.mjs'
 
 // Upgrade path: the original schema, bent into the shape the live database had actually drifted to, with rows in it.
 const legacySql = readFileSync(new URL('./fixtures/legacy-schema.sql', import.meta.url), 'utf8') + `
@@ -28,28 +28,32 @@ const legacySql = readFileSync(new URL('./fixtures/legacy-schema.sql', import.me
 
 const TABLES = ['profiles','projects','looks','sketches','patterns','notes','deadlines','tasks','time_entries','moodboards','inspiration','materials','fit_profiles','portfolio_pieces']
 const png = () => new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' })
-let be, owner, stranger, anon
+const migration = (f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')
+let be, owner, other, anon
 const client = () => createClient(be.url, 'anon', { auth: { persistSession: false, autoRefreshToken: false } })
+const idOf = async (c) => (await c.auth.getUser()).data.user.id
+
+// How the live studio stood just before everyone could have one: an owner, an older account, and rows that name nobody or the older account.
+const inUse = async (db) => {
+  await db.exec(`
+    insert into auth.users (email) values ('ariba@example.test'), ('other@example.test');
+    insert into private.studio_owner (user_id) select id from auth.users where email = 'ariba@example.test';
+    insert into public.profiles (id, display_name, portfolio_slug) select id, 'Ariba', 'Ariba' from auth.users where email = 'ariba@example.test';
+    insert into public.profiles (id, display_name) select id, 'Older account' from auth.users where email = 'other@example.test';
+    alter table public.projects add constraint projects_user_id_fkey foreign key (user_id) references public.profiles (id) on delete cascade;
+    update public.projects set user_id = (select id from auth.users where email = 'other@example.test') where title = 'Odd date';
+    update public.notes set updated_at = '2026-09-10T00:00:00Z';
+    insert into storage.objects (bucket_id, name) values ('studio', 'covers/before.png');`)
+  await db.exec(`alter table public.notes disable trigger touch_updated_at; update public.notes set updated_at = '2026-09-10T00:00:00Z'; alter table public.notes enable trigger touch_updated_at;`)
+}
 
 beforeAll(async () => {
-  be = await createBackend({ port: 0, legacySql })
-  owner = client(); stranger = client(); anon = client()
-  await stranger.auth.signUp({ email: 'stranger@example.test', password: 'pw-stranger' })
+  be = await createBackend({ port: 0, legacySql, before: { '20261230000001_a_studio_each': inUse } })
+  owner = client(); other = client(); anon = client()
+  await other.auth.signUp({ email: 'other@example.test', password: 'pw-other' })
   await owner.auth.signUp({ email: 'ariba@example.test', password: 'pw-owner' })
 }, 60000)
 afterAll(() => be?.close())
-
-describe('claiming the studio', () => {
-  it('needs the right code, works once, and cannot be taken over', async () => {
-    expect((await anon.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).error).toBeTruthy()
-    expect((await stranger.rpc('claim_studio', { setup_code: 'guess' })).error.message).toMatch(/not right/)
-    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: false, is_owner: false, offered: false, offered_to: null, welcome: false })
-    expect((await owner.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).data).toBe(true)
-    expect((await stranger.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE })).error.message).toMatch(/already has an owner/)
-    expect((await owner.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true, offered: false, offered_to: null, welcome: true })
-    expect((await stranger.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: false, offered: false, offered_to: null, welcome: false })
-  })
-})
 
 describe('existing data survives the upgrade', () => {
   it('keeps rows and repairs dates, stages and links', async () => {
@@ -69,32 +73,101 @@ describe('existing data survives the upgrade', () => {
     expect((await owner.from('fabrics').select('*')).error).toBeTruthy()
     await expect(be.asRole('11111111-1111-4111-8111-111111111111', (tx) => tx.query('select * from archive.fabrics'))).rejects.toThrow(/permission denied/)
   })
-  it('can be run a second time without harm', async () => {
-    for (const f of ['20261228000001_studio_backend', '20261229000001_welcome_and_handover']) await be.db.exec(readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8'))
-    expect((await owner.from('notes').select('*')).data).toHaveLength(3)
+  it('gives everything made so far to the one owner, without touching its dates', async () => {
+    const id = await idOf(owner)
+    for (const t of TABLES.filter((t) => t !== 'profiles')) expect((await be.db.query(`select count(*)::int n from public.${t} where user_id <> '${id}'`)).rows[0].n, t).toBe(0)
+    expect((await owner.from('projects').select('title').eq('title', 'Odd date')).data).toHaveLength(1)
+    expect((await other.from('projects').select('*')).data).toEqual([])
+    expect(new Set((await owner.from('notes').select('updated_at')).data.map((n) => Date.parse(n.updated_at)))).toEqual(new Set([Date.parse('2026-09-10T00:00:00Z')]))
+    expect((await owner.storage.from('studio').createSignedUrls(['covers/before.png'], 60)).data[0].signedUrl).toBeTruthy()
+    expect((await be.db.query('select user_id from archive.studio_owner')).rows).toEqual([{ user_id: id }])
+  })
+  it('leaves nothing behind that could make one person the owner of all', async () => {
+    for (const f of ['claim_studio', 'offer_studio', 'accept_studio']) expect((await owner.rpc(f, f === 'offer_studio' ? { to_email: 'x@example.test' } : f === 'claim_studio' ? { setup_code: 'x', owner_name: 'x' } : undefined)).error, f).toBeTruthy()
+    expect((await be.db.query("select count(*)::int n from pg_proc where proname in ('is_owner', 'is_offered', 'claim_studio', 'offer_studio', 'accept_studio')")).rows[0].n).toBe(0)
   })
 })
 
-describe('only the owner gets in', () => {
-  it.each(TABLES)('%s is closed to strangers and signed-out visitors', async (t) => {
+describe('anyone can have a studio', () => {
+  it('makes a profile the first time, asks the welcome once, and keeps what is there', async () => {
+    const zoya = client(); await zoya.auth.signUp({ email: 'zoya@example.test', password: 'pw-zoya' })
+    expect((await zoya.from('profiles').select('*')).data).toEqual([])
+    expect((await zoya.rpc('open_studio')).data).toEqual({ welcome: true })
+    expect((await zoya.rpc('open_studio')).data).toEqual({ welcome: true })
+    const { data: [me] } = await zoya.from('profiles').select('*')
+    expect([me.id, me.display_name, me.about, me.portfolio_published]).toEqual([await idOf(zoya), null, {}, false])
+    expect((await zoya.from('profiles').update({ about: 'nonsense' }).eq('id', me.id)).error).toBeTruthy()
+    await zoya.from('profiles').update({ about: { makes: ['Dress'] }, onboarded_at: new Date().toISOString() }).eq('id', me.id)
+    expect((await zoya.rpc('open_studio')).data).toEqual({ welcome: false })
+    expect((await zoya.from('profiles').select('about')).data).toEqual([{ about: { makes: ['Dress'] } }])
+    expect((await owner.rpc('open_studio')).data).toEqual({ welcome: true })
+    expect((await owner.from('profiles').select('display_name')).data).toEqual([{ display_name: 'Ariba' }])
+    expect((await anon.rpc('open_studio')).error).toBeTruthy()
+  })
+  it('keeps tabs on the version before this one working', async () => {
+    expect((await other.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true, offered: false, offered_to: null, welcome: true })
+    expect((await anon.rpc('studio_status')).data).toMatchObject({ is_owner: false, welcome: false })
+  })
+})
+
+describe('studios are private from each other', () => {
+  // One row in every table for each of them.
+  const make = async (c, name) => {
+    const add = async (t, row) => { const { data, error } = await c.from(t).insert(row).select().single(); if (error) throw new Error(`${t}: ${error.message}`); return data }
+    const p = await add('projects', { title: name })
+    await add('looks', { project_id: p.id, name })
+    for (const t of ['sketches', 'patterns', 'notes', 'deadlines', 'tasks', 'moodboards', 'portfolio_pieces']) await add(t, { title: name })
+    await add('inspiration', { title: name, image_path: 'x' })
+    for (const t of ['materials', 'fit_profiles']) await add(t, { name })
+    await add('time_entries', { note: name, started_at: '2026-10-01T10:00:00Z', ended_at: '2026-10-01T11:00:00Z' })
+  }
+  beforeAll(async () => { await owner.rpc('open_studio'); await other.rpc('open_studio'); await make(owner, 'Mine'); await make(other, 'Theirs') })
+  it.each(TABLES)('%s', async (t) => {
+    const key = t === 'profiles' ? 'id' : 'user_id', [me, them] = [await idOf(owner), await idOf(other)]
     expect((await anon.from(t).select('*')).error).toBeTruthy()
-    expect((await stranger.from(t).select('*')).data).toEqual([])
-    expect((await owner.from(t).select('*')).error).toBeNull()
+    for (const [c, id] of [[owner, me], [other, them]]) {
+      const { data } = await c.from(t).select('*')
+      expect(data.length).toBeGreaterThan(0); expect(new Set(data.map((r) => r[key]))).toEqual(new Set([id]))
+    }
+    // Knowing the id of someone's row, or their account, changes nothing.
+    const { data: [row] } = await other.from(t).select('*')
+    expect((await owner.from(t).select('*').eq('id', row.id)).data).toEqual([])
+    expect((await owner.from(t).update({ created_at: '2020-01-01T00:00:00Z' }).eq('id', row.id).select()).data).toEqual([])
+    expect((await owner.from(t).delete().eq('id', row.id).select()).data).toEqual([])
+    expect((await other.from(t).select('*').eq('id', row.id)).data).toEqual([row])
+    const { data: [own] } = await owner.from(t).select('*')
+    expect((await owner.from(t).update({ [key]: them }).eq('id', own.id).select()).error, 'given away').toBeTruthy()
+    if (t === 'profiles') return
+    expect((await owner.from(t).upsert({ ...row, [key]: me }).select()).error, 'taken over').toBeTruthy()
+    expect((await owner.from(t).insert({ ...own, id: undefined, [key]: them })).error, 'planted').toBeTruthy()
   })
-  it('refuses writes from anyone else', async () => {
-    expect((await stranger.from('projects').insert({ title: 'hack' })).error).toBeTruthy()
-    expect((await anon.from('projects').insert({ title: 'hack' })).error).toBeTruthy()
-    expect((await stranger.from('projects').update({ title: 'hack' }).neq('title', '').select()).data).toEqual([])
-    expect((await stranger.from('projects').delete().neq('title', '').select()).data).toEqual([])
-  })
-  it('keeps files private', async () => {
+  it('files', async () => {
     expect((await owner.storage.from('studio').upload('a/one.png', png())).error).toBeNull()
-    expect((await stranger.storage.from('studio').upload('a/two.png', png())).error).toBeTruthy()
-    expect((await stranger.storage.from('studio').createSignedUrls(['a/one.png'], 60)).data[0].signedUrl).toBeFalsy()
+    expect((await other.storage.from('studio').upload('a/two.png', png())).error).toBeNull()
+    expect((await other.storage.from('studio').createSignedUrls(['a/one.png'], 60)).data[0].signedUrl).toBeFalsy()
+    expect((await other.storage.from('studio').download('a/one.png')).error).toBeTruthy()
+    expect((await other.storage.from('studio').copy('a/one.png', 'a/taken.png')).error).toBeTruthy()
+    expect((await other.storage.from('studio').remove(['a/one.png'])).data).toEqual([])
+    expect((await anon.storage.from('studio').upload('a/three.png', png())).error).toBeTruthy()
     expect((await owner.storage.from('studio').createSignedUrls(['a/one.png'], 60)).data[0].signedUrl).toBeTruthy()
+    expect((await owner.storage.from('studio').download('a/one.png')).error).toBeNull()
     expect((await fetch(`${be.url}/storage/v1/object/public/studio/a/one.png`)).status).toBe(404)
     expect((await owner.storage.from('studio').copy('a/one.png', 'p/one.png', { destinationBucket: 'portfolio' })).error).toBeNull()
     expect((await fetch(`${be.url}/storage/v1/object/public/portfolio/p/one.png`)).status).toBe(200)
+    expect((await other.storage.from('portfolio').remove(['p/one.png'])).data).toEqual([])
+  })
+  it('lets each of them run a timer', async () => {
+    for (const c of [owner, other]) {
+      const { data, error } = await c.from('time_entries').insert({ note: 'running' }).select().single()
+      expect(error).toBeNull()
+      expect((await c.from('time_entries').insert({ note: 'second' })).error.code).toBe('23505')
+      await c.from('time_entries').delete().eq('id', data.id)
+    }
+  })
+  it('can be upgraded a second time without handing anyone’s work over', async () => {
+    const count = async (c) => (await c.from('projects').select('id')).data.length, before = [await count(owner), await count(other)]
+    await be.db.exec(migration('20261230000001_a_studio_each'))
+    expect([await count(owner), await count(other)]).toEqual(before)
   })
 })
 
@@ -112,80 +185,26 @@ describe('data rules', () => {
 })
 
 describe('public portfolio', () => {
-  it('shows nothing until published, and only visible pieces after', async () => {
-    const { data: { user } } = await owner.auth.getUser()
+  it('shows nothing until published, then only that person’s visible pieces', async () => {
+    const [me, them] = [await idOf(owner), await idOf(other)]
+    await owner.from('portfolio_pieces').delete().eq('title', 'Mine')
     await owner.from('portfolio_pieces').insert([{ title: 'Shown', visible: true }, { title: 'Hidden', visible: false }])
-    await owner.from('profiles').update({ portfolio_slug: 'Ariba' }).eq('id', user.id)
     expect((await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })).data).toBeNull()
-    await owner.from('profiles').update({ portfolio_published: true }).eq('id', user.id)
+    await owner.from('profiles').update({ portfolio_published: true }).eq('id', me)
     const { data } = await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })
     expect(data.pieces.map((x) => x.title)).toEqual(['Shown'])
     expect(JSON.stringify(data)).not.toMatch(/ariba@example/)
+    // Two people can't share an address, whatever the capitals.
+    expect((await other.from('profiles').update({ portfolio_slug: 'ARIBA' }).eq('id', them)).error.code).toBe('23505')
+    await other.from('profiles').update({ portfolio_slug: 'other', portfolio_published: true }).eq('id', them)
+    expect((await anon.rpc('get_public_portfolio', { p_slug: 'other' })).data.pieces.map((x) => x.title)).toEqual(['Theirs'])
   })
 })
 
-describe('welcome', () => {
-  it('is asked for until it has been done, and keeps the answers', async () => {
-    const { data: { user } } = await owner.auth.getUser()
-    expect((await owner.rpc('studio_status')).data.welcome).toBe(true)
-    expect((await owner.from('profiles').update({ about: 'nonsense' }).eq('id', user.id)).error).toBeTruthy()
-    await owner.from('profiles').update({ about: { makes: ['Dress'] }, onboarded_at: new Date().toISOString() }).eq('id', user.id)
-    expect((await owner.rpc('studio_status')).data.welcome).toBe(false)
-    expect((await owner.from('profiles').select('*').eq('id', user.id).single()).data.about).toEqual({ makes: ['Dress'] })
-  })
-})
-
-// Last, because the owner changes here.
-describe('giving the studio to another account', () => {
-  it('can only be started by the owner', async () => {
-    expect((await anon.rpc('offer_studio', { to_email: 'x@example.test' })).error).toBeTruthy()
-    expect((await stranger.rpc('offer_studio', { to_email: 'stranger@example.test' })).error.message).toMatch(/Only the owner/)
-    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
-    expect((await anon.rpc('accept_studio')).error).toBeTruthy()
-    expect((await owner.rpc('offer_studio', { to_email: 'not-an-email' })).error.message).toMatch(/full email/)
-    expect((await owner.rpc('offer_studio', { to_email: ' Ariba@example.test ' })).error.message).toMatch(/using now/)
-  })
-  it('is only visible to the owner and the right person, and can be taken back', async () => {
-    expect((await owner.rpc('offer_studio', { to_email: ' Stranger@Example.test ' })).data).toBe('stranger@example.test')
-    expect((await owner.rpc('studio_status')).data).toMatchObject({ is_owner: true, offered: false, offered_to: 'stranger@example.test' })
-    expect((await stranger.rpc('studio_status')).data).toMatchObject({ is_owner: false, offered: true, offered_to: null })
-    expect((await anon.rpc('studio_status')).data).toMatchObject({ offered: false, offered_to: null })
-    const other = client(); await other.auth.signUp({ email: 'other@example.test', password: 'pw-other' })
-    expect((await other.rpc('studio_status')).data.offered).toBe(false)
-    expect((await other.rpc('accept_studio')).error.message).toMatch(/not been offered/)
-    expect((await owner.rpc('offer_studio', { to_email: null })).data).toBeNull()
-    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
-    expect((await stranger.from('projects').select('*')).data).toEqual([])
-  })
-  it('needs a confirmed email address', async () => {
-    await owner.rpc('offer_studio', { to_email: 'stranger@example.test' })
-    await be.db.query("update auth.users set email_confirmed_at = null where email = 'stranger@example.test'")
-    expect((await stranger.rpc('studio_status')).data.offered).toBe(false)
-    expect((await stranger.rpc('accept_studio')).error.message).toMatch(/not been offered/)
-    await be.db.query("update auth.users set email_confirmed_at = now() where email = 'stranger@example.test'")
-  })
-  it('moves everything across, once, and locks the old owner out', async () => {
-    const before = (await owner.from('projects').select('*')).data.length
-    expect((await stranger.rpc('accept_studio')).data).toBe(true)
-    expect((await stranger.from('projects').select('*')).data).toHaveLength(before)
-    expect((await owner.from('projects').select('*')).data).toEqual([])
-    expect((await owner.from('projects').insert({ title: 'hack' })).error).toBeTruthy()
-    expect((await owner.rpc('accept_studio')).error.message).toMatch(/not been offered/)
-    expect((await stranger.rpc('studio_status')).data).toEqual({ claimed: true, is_owner: true, offered: false, offered_to: null, welcome: true })
-    expect((await stranger.storage.from('studio').createSignedUrls(['a/one.png'], 60)).data[0].signedUrl).toBeTruthy()
-    // Names, notes about herself and welcome answers stay with the person they are about.
-    const { data: { user: now } } = await stranger.auth.getUser()
-    expect((await stranger.from('profiles').select('id')).data).toEqual([{ id: now.id }])
-    // The public page stays up at the same address.
-    expect((await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })).data.pieces.map((x) => x.title)).toEqual(['Shown'])
-    expect((await be.db.query('select count(*)::int n from private.studio_owner')).rows[0].n).toBe(1)
-  })
-  it('is not on offer while the studio has no owner', async () => {
-    await stranger.rpc('offer_studio', { to_email: 'ariba@example.test' })
-    expect((await owner.rpc('studio_status')).data.offered).toBe(true)
-    const { rows: [{ user_id }] } = await be.db.query('delete from private.studio_owner returning user_id')
-    expect((await owner.rpc('studio_status')).data).toMatchObject({ claimed: false, offered: false })
-    await be.db.query('insert into private.studio_owner (user_id) values ($1)', [user_id])
-    expect((await owner.rpc('studio_status')).data).toMatchObject({ claimed: true, offered: true })
+describe('closing an account', () => {
+  it('takes that person’s work with it and nobody else’s', async () => {
+    const mine = (await owner.from('projects').select('id')).data.length
+    await be.db.query("delete from auth.users where email = 'other@example.test'")
+    expect((await be.db.query('select count(distinct user_id)::int n, count(*)::int total from public.projects')).rows[0]).toEqual({ n: 1, total: mine })
   })
 })

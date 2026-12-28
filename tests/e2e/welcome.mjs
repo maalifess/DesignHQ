@@ -1,6 +1,5 @@
 // The welcome questions: every answer is kept, survives a reload and a failed save, and changes something in the studio.
 import assert from 'node:assert/strict'
-import { LOCAL_SETUP_CODE } from '../../scripts/local/backend.mjs'
 import { ownStudio } from './kit.mjs'
 
 export default async function (open) {
@@ -11,9 +10,8 @@ export default async function (open) {
     const { page } = s, b = (name) => page.getByRole('button', { name, exact: true }), pick = (name) => page.getByRole('button', { name }).click(), next = () => b('Next').click()
     const pressed = (name) => page.getByRole('button', { name }).getAttribute('aria-pressed')
     await page.goto(app)
-    await b('Set up the studio').click()
+    await b('Create an account').click()
     await page.getByLabel('Email').fill('new@example.test'); await page.getByLabel('Password', { exact: true }).fill('long-enough-pw'); await b('Create account').click()
-    await page.getByLabel('Setup code').fill(LOCAL_SETUP_CODE); await b('Open the studio').click()
 
     await b('Let’s begin').click()
     const name = page.getByLabel('Your name')
@@ -51,6 +49,7 @@ export default async function (open) {
     await b('Open the studio').click()
 
     await page.getByRole('heading', { name: /, Zoya$/ }).waitFor()
+    await page.getByRole('link', { name: /First Light/ }).first().waitFor()
     assert.equal(await page.getByRole('link', { name: /First Light/ }).count(), 1)
     await page.getByRole('heading', { name: 'First stitches' }).waitFor()
     await page.getByText('1 of 3 sewn on').waitFor()

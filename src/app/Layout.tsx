@@ -5,6 +5,7 @@ import { useAuth, useProfile } from '@/lib/auth'
 import { startLiveSync } from '@/lib/db'
 import { upgradeLegacyImages } from '@/lib/legacy'
 import { Pill } from '@/lib/motion'
+import { studioName } from '@/lib/nav'
 import { cx, Dialog, HangerIcon, Spinner } from '@/ui'
 import { ErrorBoundary } from './ErrorBoundary'
 import { ALL_NAV, NAV, SETTINGS, type NavItem } from './navItems'
@@ -18,10 +19,8 @@ const Item = ({ n, slim }: { n: NavItem; slim?: boolean }) => (
   </NavLink>
 )
 export function Layout() {
-  const { signOut, lookAgain } = useAuth()
-  const { name, missing } = useProfile()
-  // Her own profile is gone when the studio has moved to another account in the meantime.
-  useEffect(() => { if (missing) lookAgain() }, [missing, lookAgain])
+  const { signOut } = useAuth()
+  const { name, loading } = useProfile(), studio = studioName(name)
   const { pathname } = useLocation()
   const [slim, setSlimState] = useState(() => localStorage.getItem('atelier-slim') === '1')
   const [search, setSearch] = useState(false), [more, setMore] = useState(false)
@@ -40,7 +39,7 @@ export function Layout() {
       <a href="#main" className="sr-only z-50 rounded-md bg-surface px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
       <aside className={cx('wall no-print sticky top-0 hidden h-dvh shrink-0 flex-col isolate overflow-x-hidden overflow-y-auto bg-(image:--velvet) text-white transition-[width,padding] duration-300 ease-out lg:flex', slim ? 'w-17 px-2.5' : 'w-58 pr-4.5 pl-3 stitched')}>
         <Pill on="[aria-current=page]" className="-z-1 rounded-lg bg-white shadow-[0_6px_16px_-8px_rgb(0_0_0/0.6)]" />
-        <Link to="/" className={cx('sway-host mt-4 mb-4 flex items-center gap-3 rounded-md whitespace-nowrap focus-visible:outline-white', slim ? 'justify-center' : 'px-2')} aria-label={`${name}’s Atelier, home`}><HangerIcon sway={16} className="w-9 shrink-0" />{!slim && <span className="font-display text-xl leading-none font-bold">{name}’s<br />Atelier</span>}</Link>
+        <Link to="/" className={cx('sway-host mt-4 mb-4 flex items-center gap-3 rounded-md whitespace-nowrap focus-visible:outline-white', slim ? 'justify-center' : 'px-2')} aria-label={`${studio}, home`}><HangerIcon sway={16} className="w-9 shrink-0" />{!slim && <span className="min-w-0 font-display text-xl leading-none font-bold"><span title={studio} className="-mb-1 block min-h-6 truncate pb-1">{!loading && studio.replace(/ Atelier$/, '')}</span>Atelier</span>}</Link>
         <nav aria-label="Main" className="flex-1 space-y-4 pb-4">{NAV.map((g, i) => <div key={i} className="space-y-0.5">{g.heading && !slim && <p className="px-3 pb-1 text-sm text-white/70">{g.heading}</p>}{g.items.map((n) => <Item key={n.to} n={n} slim={slim} />)}</div>)}</nav>
         <div className="space-y-0.5 border-t border-white/20 py-3"><Item n={SETTINGS} slim={slim} />
           {[{ l: slim ? 'Widen menu' : 'Narrow menu', I: slim ? PanelLeftOpen : PanelLeftClose, f: () => setSlim(!slim) }, { l: 'Sign out', I: LogOut, f: () => void signOut() }].map(({ l, I, f }) => <button key={l} type="button" title={slim ? l : undefined} onClick={f} className={cx('flex min-h-10 w-full items-center gap-3 rounded-lg px-3 font-medium whitespace-nowrap text-white/88 transition-colors duration-200 hover:bg-white/10 hover:text-white focus-visible:outline-white', slim && 'justify-center px-0')}><I className="size-4.5 shrink-0" aria-hidden /><span className={cx(slim && 'sr-only')}>{l}</span></button>)}

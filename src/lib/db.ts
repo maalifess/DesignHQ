@@ -207,13 +207,15 @@ export function useProjectMap() {
 }
 
 const ALL: TableName[] = [...TRASHABLE, 'profiles', 'time_entries', 'portfolio_pieces']
-/** Keeps this device in step with her others. Returns a function that stops listening. */
+/** Keeps this device in step with their others. Returns a function that stops listening. */
 export function startLiveSync(): () => void {
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const channel = supabase.channel('studio')
   channel.on('postgres_changes', { event: '*', schema: 'public' }, (change) => {
     const table = change.table as TableName
     if (!ALL.includes(table)) return
+    // Everyone is told that something was deleted, but only by its id. If it isn't here, it was somebody else's.
+    if (change.eventType === 'DELETE' && ![queryClient.getQueryData<{ id: string }[]>([table]), queryClient.getQueryData<TrashItem[]>(['trash'])?.map((i) => i.row)].some((rows) => rows?.some((r) => r.id === change.old.id))) return
     clearTimeout(timers.get(table))
     timers.set(table, setTimeout(() => refresh(table), 400))
   }).subscribe()

@@ -1,7 +1,6 @@
 // Sample data for the local backend only. Never runs against the real studio.
 import { deflateSync } from 'node:zlib'
 import { createClient } from '@supabase/supabase-js'
-import { LOCAL_SETUP_CODE } from './backend.mjs'
 
 export const LOCAL_USER = { email: 'ariba@atelier.test', password: 'local-only-password' }
 
@@ -25,8 +24,8 @@ export async function seed(url) {
   const sb = createClient(url, 'local', { auth: { persistSession: false, autoRefreshToken: false } })
   const must = async (p) => { const { data, error } = await p; if (error) throw new Error(error.message); return data }
   const { user } = await must(sb.auth.signUp(LOCAL_USER))
-  await must(sb.rpc('claim_studio', { setup_code: LOCAL_SETUP_CODE, owner_name: 'Ariba' }))
-  await must(sb.from('profiles').update({ university: 'School of Fashion Design', program: 'BA Fashion Design, year 3', onboarded_at: new Date(Date.now() - 60 * 86_400_000).toISOString() }).eq('id', user.id))
+  await must(sb.rpc('open_studio'))
+  await must(sb.from('profiles').update({ display_name: 'Ariba', full_name: 'Ariba', university: 'School of Fashion Design', program: 'BA Fashion Design, year 3', onboarded_at: new Date(Date.now() - 60 * 86_400_000).toISOString() }).eq('id', user.id))
   const pic = async (folder, a, b, s) => {
     const path = `${folder}/${crypto.randomUUID()}.png`, blob = new Blob([cloth(a, b, s)], { type: 'image/png' })
     await must(sb.storage.from('studio').upload(path, blob)); await must(sb.storage.from('studio').upload(path.replace('.png', '.thumb.webp'), blob)); return path
