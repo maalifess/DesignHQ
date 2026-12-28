@@ -381,7 +381,7 @@ function Editor({ session }: { session: BoardSession }) {
   const pictures = items.filter((i) => i.type === 'image').length
 
   return (
-    <div className="-mt-2 flex h-[calc(100dvh-4rem-1rem-5.5rem-env(safe-area-inset-bottom))] min-h-100 flex-col gap-2.5 -mb-6 lg:-mb-7 lg:h-[calc(100dvh-4rem-1rem-1.25rem)]">
+    <div className="-mt-2 flex h-[calc(100dvh-var(--bar)-var(--dock)-1.5rem)] min-h-100 flex-col gap-2 -mb-6 sm:h-[calc(100dvh-var(--bar)-var(--dock)-2rem)] sm:gap-2.5 lg:-mb-7 lg:h-[calc(100dvh-4rem-1rem-1.25rem)] short:h-[calc(100dvh-var(--bar)-1.25rem)] short:min-h-0">
       {checkTrash && <LoadTrash />}
       <h1 className="sr-only">{s.title}</h1>
       <div className="flex min-w-0 items-center gap-1.5">
@@ -393,7 +393,7 @@ function Editor({ session }: { session: BoardSession }) {
         <span className="hidden sm:block"><Button icon={Download} busy={exporting} disabled={!items.length} onClick={() => void savePng()}>Export PNG</Button></span>
         <Menu label="Board options" items={[{ label: 'Export PNG', icon: Download, disabled: !items.length || exporting, onSelect: () => void savePng() }, { label: 'Name and collection', icon: Pencil, onSelect: () => setPanel('details') }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: () => void binBoard() }]} />
       </div>
-      {palette.length > 0 && <section aria-label="Board palette" className="enter flex min-w-0 items-center gap-3">
+      {palette.length > 0 && <section aria-label="Board palette" className="enter flex min-w-0 items-center gap-3 short:hidden">
         <ul className="flex min-w-0 gap-1 overflow-x-auto py-0.5">{palette.map((c) => <li key={c.hex} className="pop-in shrink-0"><Menu label={`${c.name || 'Colour'} ${c.hex}`} className="block rounded-sm transition-[translate,scale] duration-200 ease-out hover:-translate-y-0.5 active:scale-94" trigger={<span className="block h-9 w-11 rounded-sm border border-ink/15" style={{ background: c.hex }} />} items={[{ label: 'Add as chip', icon: Plus, onSelect: () => add(make('colour', middle(120, 150), { hex: c.hex, name: c.name })) }, { label: 'Remove from palette', icon: Trash2, onSelect: () => session.commit((st) => ({ palette: st.palette.filter((x) => x.hex !== c.hex) })) }]} /></li>)}</ul>
         <Button size="sm" variant="ghost" icon={Palette} onClick={() => (project ? void toCollection() : setPanel('details'))} title={project ? `Copy these colours to ${project.title}` : 'Choose a collection to copy these colours to'}>{project ? <><span className="sm:hidden">Copy to collection</span><span className="hidden max-w-64 truncate sm:block">Copy to {project.title}</span></> : 'Choose a collection'}</Button>
       </section>}
@@ -416,12 +416,12 @@ function Editor({ session }: { session: BoardSession }) {
           </div>}
         </div>
 
-        {!items.length && !s.adding && <div className="enter pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 pb-16 text-center"><p className="font-display text-2xl font-bold">Nothing pinned yet</p><p className="mt-1.5 max-w-sm text-ink-2">Drop or paste pictures anywhere on the paper, or use the tools to add notes and colours.</p></div>}
+        {!items.length && !s.adding && <div className="enter pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 pb-16 text-center"><p className="font-display text-2xl font-bold">Nothing pinned yet</p><p className="mt-1.5 max-w-sm text-ink-2"><span className="touch:hidden">Drop or paste pictures anywhere on the paper, or use the tools to add notes and colours.</span><span className="hidden touch:inline">Add pictures from your phone, then notes and colours, with the tools below.</span></p></div>}
         <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-between gap-2 [&>div]:pointer-events-auto [&>div]:flex [&>div]:rounded-xl [&>div]:border [&>div]:border-line [&>div]:p-0.5 [&>div]:shadow-soft">
           <div className="glass"><IconButton icon={Undo2} label="Undo" disabled={!s.past.length} onClick={() => session.undo()} /><IconButton icon={Redo2} label="Redo" disabled={!s.future.length} onClick={() => session.redo()} /><IconButton icon={SquareDashedMousePointer} label="Select several" active={several} onClick={() => setSeveral(!several)} /></div>
           <div className="glass"><span className="hidden sm:flex"><IconButton icon={Minus} label="Zoom out" onClick={() => zoomBy(1 / 1.25)} /></span><button type="button" title="Zoom to actual size" aria-label={`Zoom is ${Math.round(view.k * 100)}%. Set to 100%`} onClick={() => zoomBy(1 / viewRef.current.k)} className="min-w-12 rounded-md text-sm font-semibold tabular-nums transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-95">{Math.round(view.k * 100)}%</button><span className="hidden sm:flex"><IconButton icon={Plus} label="Zoom in" onClick={() => zoomBy(1.25)} /></span><IconButton icon={Maximize} label="Fit board to screen" onClick={() => fit(around(items))} /></div>
         </div>
-        <div role="toolbar" aria-label={chosen.length ? 'Selected items' : 'Add to the board'} className="glass absolute bottom-2 left-1/2 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center overflow-x-auto rounded-xl border border-line p-1 shadow-lift xl:top-2 xl:bottom-auto xl:shadow-soft">
+        <div role="toolbar" aria-label={chosen.length ? 'Selected items' : 'Add to the board'} className="glass absolute bottom-2 left-1/2 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center overflow-x-auto rounded-xl border border-line p-1 shadow-lift max-xl:edges xl:top-2 xl:bottom-auto xl:shadow-soft">
           <div key={chosen.length ? 'chosen' : 'add'} className="flex items-center transition-[translate,opacity] duration-250 ease-out starting:translate-y-1.5 starting:opacity-0">
             {!chosen.length ? <>
               <Tool icon={ImagePlus} label="Pictures" onClick={() => files.current?.click()} /><Tool icon={Images} label="Inspiration" onClick={() => setPanel('inspiration')} />

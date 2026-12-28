@@ -197,7 +197,7 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
 
   return (
     <div ref={root} onClick={(e) => { const b = (e.target as Element).closest?.('[role=toolbar] button'); if (e.detail && b instanceof HTMLElement) b.blur() /* so Space pans instead of pressing the button again */ }} className="fixed inset-0 z-40 flex flex-col bg-paper select-none [-webkit-touch-callout:none]">
-      <header className="flex min-h-14 items-center gap-1 border-b border-line bg-surface px-2 sm:px-3">
+      <header className="flex min-h-14 items-center gap-1 border-b border-line bg-surface px-2 sm:px-3 short:min-h-11">
         <Link to="/sketchbook" aria-label="Back to the sketchbook" title="Back to the sketchbook" className="inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90"><ArrowLeft className="size-4.5" aria-hidden /></Link>
         <input aria-label="Sketch title" value={details.title} maxLength={200} placeholder="Untitled sketch" onChange={(e) => change({ title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className="min-h-10 w-full max-w-sm min-w-0 flex-1 truncate rounded-md bg-transparent px-2 font-display text-lg font-bold transition-colors duration-200 placeholder:text-ink-2 hover:bg-sunk/60" />
         <p role="status" className={cx('shrink-0 px-1 text-sm', status === 'error' ? 'font-semibold text-bad' : 'text-ink-2', status !== 'error' && 'max-sm:sr-only')}><span key={STATUS[status]} className="fade-in">{STATUS[status]}</span></p>
@@ -234,13 +234,13 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
           <div key={panel} className="enter min-h-0 flex-1 overflow-y-auto p-4"><PanelBody tab={panel} engine={engine} details={details} change={change} trash={exists ? () => void trash() : undefined} /></div>
         </aside>}
       </div>
-      {!wide && <div className="border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center gap-1.5 px-2 pt-1">
+      {!wide && <div className="border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] short:flex short:items-center">
+        <div className="flex items-center gap-1.5 px-2 pt-1 short:w-76 short:shrink-0 short:pt-0">
           <button type="button" aria-label="Colour and brush" title="Colour and brush" aria-pressed={panel === 'brush'} onClick={() => openPanel('brush')} className="size-10 shrink-0 rounded-full p-1 transition-[scale] duration-200 active:scale-90"><span className={cx('block size-full rounded-full border-2 border-surface outline-2 transition-[background-color,outline-color] duration-200', panel === 'brush' ? 'outline-wine' : 'outline-line-strong')} style={{ background: engine.color }} /></button>
           {isStroke(tool) || isShape(tool) ? <SizeSlider engine={engine} bare className="flex-1" /> : <span className="flex-1" />}
           <IconButton icon={Layers} label="Layers" active={panel === 'layers'} onClick={() => openPanel('layers')} /><IconButton icon={SlidersHorizontal} label="Details" active={panel === 'details'} onClick={() => openPanel('details')} />
         </div>
-        <div role="toolbar" aria-label="Drawing tools" className="relative isolate flex gap-0.5 overflow-x-auto px-2 pb-1">{chosen}{TOOLS.slice(1).flat().map(toolButton)}{TOOLS[0].map(toolButton)}{extras}</div>
+        <div role="toolbar" aria-label="Drawing tools" className="edges relative isolate flex gap-0.5 overflow-x-auto px-2 pb-1 short:min-w-0 short:py-1">{chosen}{TOOLS.slice(1).flat().map(toolButton)}{TOOLS[0].map(toolButton)}{extras}</div>
       </div>}
 
       {ask?.kind === 'text' && <TextDialog item={ask.item} onDone={(t, s) => engine.answerText(t, s)} onClose={() => engine.set({ ask: null })} />}

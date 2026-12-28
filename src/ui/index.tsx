@@ -1,5 +1,5 @@
 // Shared building blocks. Pages compose these; they don't restyle them.
-import { ArrowUpDown, ChevronDown, Ellipsis, ImageOff, ImagePlus, LoaderCircle, Search, TriangleAlert, X } from 'lucide-react'
+import { ArrowUpDown, ChevronDown, Ellipsis, ImageOff, ImagePlus, LoaderCircle, Search, SlidersHorizontal, TriangleAlert, X } from 'lucide-react'
 import {
   createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useRef, useState,
   type ButtonHTMLAttributes, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
@@ -11,7 +11,7 @@ import { STAGES } from '@/lib/constants'
 import { dueLabel, urgency } from '@/lib/format'
 import { uploadImage, useImageUrl, type Uploaded } from '@/lib/images'
 import { useRows } from '@/lib/db'
-import { fadeAway, Pill } from '@/lib/motion'
+import { calm, fadeAway, Pill } from '@/lib/motion'
 import type { Swatch } from '@/lib/types'
 
 export type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -26,7 +26,7 @@ const VARIANT: Record<Variant, string> = {
   danger: 'bg-bad-soft text-bad hover:brightness-95',
 }
 const BTN = 'inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,filter,scale] duration-200 active:scale-97 disabled:opacity-55'
-const SIZE = { sm: 'min-h-9 px-3 text-sm', md: 'min-h-10.5 px-4' }
+const SIZE = { sm: 'min-h-9 px-3 text-sm touch:min-h-10', md: 'min-h-10.5 px-4 touch:min-h-11' }
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: Variant; size?: 'sm' | 'md'; icon?: Icon; busy?: boolean }
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', size = 'md', icon: I, busy, className, children, type = 'button', disabled, ...rest }, ref) {
   return (
@@ -41,7 +41,7 @@ export function LinkButton({ to, variant = 'secondary', size = 'md', icon: I, cl
 /** Icon-only button. `label` is required: it is the accessible name and the tooltip. */
 export const IconButton = forwardRef<HTMLButtonElement, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & { icon: Icon; label: string; active?: boolean; variant?: Variant }>(
   function IconButton({ icon: I, label, active, variant = 'ghost', className, type = 'button', ...rest }, ref) {
-    return <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={active} className={cx('inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,color,scale] duration-200 active:scale-90 disabled:opacity-40', active ? 'bg-wine text-on-wine' : VARIANT[variant], className)} {...rest}><I className="size-4.5" aria-hidden /></button>
+    return <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={active} className={cx('inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,color,scale] duration-200 active:scale-90 disabled:opacity-40', active ? 'bg-wine text-on-wine' : VARIANT[variant], variant === 'secondary' && 'touch:size-11', className)} {...rest}><I className="size-4.5" aria-hidden /></button>
   })
 
 // ── Form fields ─────────────────────────────────────────────────────────────
@@ -71,12 +71,28 @@ export function ProjectSelect({ value, onChange, noneLabel = 'No collection', ..
 export function SearchInput({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
   return <div className={cx('relative min-w-0', className)}><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-2" aria-hidden /><input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} className="control pl-9" /></div>
 }
+/** A search box and the choices that narrow it down. On a phone, either way up, the choices fold away behind a button; anywhere bigger everything sits straight in the row or grid around it. */
+export function Filters({ search, between, active, children }: { search: ReactNode; /** Stays in view between the two. */ between?: ReactNode; /** Something is chosen, which the button shows while they are folded away. */ active: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(active)
+  return (<>
+    <div className="col-span-full flex w-full gap-2 max-sm:[&>:first-child]:flex-1 sm:contents short:flex short:[&>:first-child]:max-w-none short:[&>:first-child]:flex-1">{search}<IconButton icon={SlidersHorizontal} label={open ? 'Hide filters' : 'Show filters'} aria-expanded={open} variant="secondary" className={cx('size-11! sm:hidden short:inline-flex', active && 'border-wine! bg-blush! text-accent!')} onClick={() => setOpen(!open)} /></div>
+    {between && <div className="col-span-full min-w-0 max-sm:order-1 sm:contents short:order-1 short:block">{between}</div>}
+    <div className={cx('col-span-full w-full auto-cols-fr grid-flow-col gap-2 sm:contents', open ? 'enter grid short:grid' : 'hidden short:hidden')}>{children}</div>
+  </>)
+}
 /** A small set of exclusive choices, e.g. filters or views. */
 export function Segmented<T extends string>({ value, onChange, options, label, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; icon?: Icon; count?: number }[]; label: string; className?: string }) {
+  const box = useRef<HTMLDivElement>(null), drawn = useRef(false)
+  // When they don't all fit on a phone the row scrolls, and the chosen one is brought into view.
+  useEffect(() => {
+    const el = box.current, on = el?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: drawn.current && !calm() ? 'smooth' : 'instant' })
+    drawn.current = true
+  }, [value])
   return (
-    <div role="group" aria-label={label} className={cx('relative isolate flex max-w-full gap-1 overflow-x-auto rounded-lg bg-sunk p-1 shadow-[inset_0_1px_2px_rgb(var(--shade)/0.07)]', className)}>
+    <div ref={box} role="group" aria-label={label} className={cx('edges relative isolate flex max-w-full gap-1 overflow-x-auto rounded-lg bg-sunk p-1 shadow-[inset_0_1px_2px_rgb(var(--shade)/0.07)] touch:p-0.5', className)}>
       <Pill on="[aria-pressed=true]" className="-z-1 rounded-md bg-raised shadow-lift" />
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors duration-200', o.value === value ? 'text-accent' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="tabular-nums opacity-70">{o.count}</span>}</button>)}
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors duration-200 max-sm:grow max-sm:justify-center max-sm:gap-1 max-sm:px-2 touch:min-h-10', o.value === value ? 'text-accent' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="tabular-nums opacity-70">{o.count}</span>}</button>)}
     </div>
   )
 }
@@ -113,15 +129,15 @@ function OpenDialog({ onClose, title, children, footer, size = 'md', onSubmit }:
   }, [])
   useEffect(() => { document.documentElement.style.overflow = 'hidden'; return () => { if (document.querySelectorAll('dialog[open]').length === 0) document.documentElement.style.overflow = '' } }, [])
   const body = (<>
-    <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6"><h2 id={titleId} className="font-display text-2xl leading-tight font-bold break-words">{title}</h2><IconButton icon={X} label="Close" onClick={onClose} className="-mt-1.5 -mr-2" /></header>
+    <header className="flex items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6 short:pt-3.5 short:pb-1.5"><h2 id={titleId} className="font-display text-2xl leading-tight font-bold break-words">{title}</h2><IconButton icon={X} label="Close" onClick={onClose} className="-mt-1.5 -mr-2" /></header>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 sm:px-6">{children}</div>
-    {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3.5 sm:px-6">{footer}</footer>}
+    {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3.5 sm:px-6 short:py-2">{footer}</footer>}
   </>)
-  const shell = 'flex max-h-[calc(100dvh-2rem)] flex-col'
+  const shell = 'flex max-h-[calc(100dvh-2rem)] flex-col short:max-h-[calc(100dvh-1rem)]'
   return createPortal(
     <dialog ref={ref} aria-labelledby={titleId} onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose() }}
       onPointerDown={(e) => { downOnBackdrop.current = e.target === e.currentTarget }} onClick={(e) => { if (e.target === e.currentTarget && downOnBackdrop.current) onClose() }}
-      className={cx('m-auto w-[calc(100vw-1.5rem)] rounded-2xl border border-line/70 bg-surface p-0 text-ink shadow-float', { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl' }[size])}>
+      className={cx('m-auto max-h-none w-[calc(100vw-1.5rem)] rounded-2xl border border-line/70 bg-surface p-0 text-ink shadow-float', { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-6xl' }[size])}>
       {onSubmit ? <form className={shell} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); onSubmit(e) }}>{body}</form> : <div className={shell}>{body}</div>}
     </dialog>, document.body)
 }
@@ -164,7 +180,7 @@ export function Menu({ label, items, icon = Ellipsis, trigger, className }: { la
   const I = icon
   return (<>
     <button ref={btn} type="button" aria-haspopup="menu" aria-expanded={Boolean(pos)} aria-label={label} title={label} onClick={open} className={cx(!trigger && 'inline-flex size-10 shrink-0 items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90', className)}>{trigger ?? <I className="size-4.5" aria-hidden />}</button>
-    {pos && <div ref={pop} popover="manual" role="menu" aria-label={label} onClick={(e) => e.stopPropagation()} className="fixed inset-auto m-0 min-w-48 rounded-xl border border-line bg-raised p-1 text-ink shadow-float"
+    {pos && <div ref={pop} popover="manual" role="menu" aria-label={label} onClick={(e) => e.stopPropagation()} className="fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-line bg-raised p-1 text-ink shadow-float"
       onKeyDown={(e) => {
         if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close() }
         if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -172,14 +188,15 @@ export function Menu({ label, items, icon = Ellipsis, trigger, className }: { la
         const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')]
         all[(all.indexOf(document.activeElement as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus()
       }}>
-      {list.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} onClick={(e) => { e.preventDefault(); close(); i.onSelect() }} className={cx('flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium transition-colors duration-150 hover:bg-sunk disabled:opacity-45', i.danger && 'text-bad')}>{i.icon && <i.icon className="size-4" aria-hidden />}{i.label}</button>)}
+      {list.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} onClick={(e) => { e.preventDefault(); close(); i.onSelect() }} className={cx('flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-medium transition-colors duration-150 hover:bg-sunk disabled:opacity-45 touch:min-h-11', i.danger && 'text-bad')}>{i.icon && <i.icon className="size-4" aria-hidden />}{i.label}</button>)}
     </div>}
   </>)
 }
 
 // ── Page furniture ──────────────────────────────────────────────────────────
+/** On a phone the description goes and one action sits beside the title; two share a row of their own below it. */
 export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
-  return <header className="enter mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4"><div className="min-w-0"><h1 className="font-display text-3xl leading-tight font-bold break-words sm:text-4xl">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-ink-2">{description}</p>}</div>{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}</header>
+  return <header className="enter mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-6 sm:items-end sm:gap-x-6 sm:gap-y-4 short:mb-4"><div className="min-w-0"><h1 className="font-display text-[1.75rem] leading-tight font-bold break-words sm:text-4xl short:text-3xl">{title}</h1>{description && <p className="mt-1.5 max-w-2xl text-ink-2 max-sm:hidden short:hidden">{description}</p>}</div>{actions && <div className="flex flex-wrap items-center gap-2 max-sm:has-[>:nth-child(2)]:w-full max-sm:has-[>:nth-child(2)]:*:flex-1">{actions}</div>}</header>
 }
 export function EmptyState({ icon: I, title, children, action }: { icon: Icon; title: string; children?: ReactNode; action?: ReactNode }) {
   return <div className="sway-host enter flex flex-col items-center rounded-2xl border-2 border-dashed border-line px-6 py-12 text-center"><span className="sway mb-3 flex size-14 items-center justify-center rounded-full bg-blush text-accent" data-sway="12"><I className="size-7" aria-hidden /></span><h3 className="font-display text-xl font-bold">{title}</h3>{children && <p className="mt-1.5 max-w-md text-ink-2">{children}</p>}{action && <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div>}</div>
@@ -203,16 +220,18 @@ export function TapeMeasure({ stage, onChange, compact }: { stage: number; onCha
   if (compact) return (
     <div role="img" aria-label={`Stage ${stage} of 9: ${STAGES[stage - 1]}`} className="relative h-3.5 overflow-hidden rounded-xs bg-sunk"><div className="tape-in h-full bg-tape transition-[width] duration-700 ease-out" style={{ width: `${(stage / 9) * 100}%` }} /><div aria-hidden className="absolute inset-0 grid grid-cols-9">{STAGES.map((s) => <span key={s} className="border-r border-[#2a1019]/45 last:border-0" style={{ height: '55%' }} />)}</div></div>
   )
-  return (
-    <ol className="grid grid-cols-3 overflow-hidden rounded-md border border-line sm:grid-cols-9">
+  return (<>
+    <ol className="grid grid-cols-9 overflow-hidden rounded-md border border-line">
       {STAGES.map((name, i) => {
         const n = i + 1, on = n <= stage
-        const inner = <><span aria-hidden className="absolute top-0 right-0 h-3 border-r-2 border-[#2a1019]/60" /><span aria-hidden className="absolute top-0 right-1/2 h-1.5 border-r border-[#2a1019]/45" /><span className="block font-display text-lg leading-none font-bold tabular-nums">{n}</span><span className="mt-1 block truncate text-xs font-medium">{name}</span></>
-        const cls = cx('relative block h-full w-full px-2.5 pt-4 pb-2.5 text-left', 'transition-[background-color,color,filter] duration-300', on ? 'bg-tape text-[#2a1019]' : 'bg-sunk text-ink-2')
+        const inner = <><span aria-hidden className="absolute top-0 right-0 h-3 border-r-2 border-[#2a1019]/60" /><span aria-hidden className="absolute top-0 right-1/2 h-1.5 border-r border-[#2a1019]/45" /><span className="block font-display text-lg leading-none font-bold tabular-nums">{n}</span><span className="mt-1 block truncate text-xs font-medium max-sm:sr-only">{name}</span></>
+        const cls = cx('relative block h-full w-full px-2.5 pt-4 pb-2.5 text-left max-sm:px-0 max-sm:text-center', 'transition-[background-color,color,filter] duration-300', on ? 'bg-tape text-[#2a1019]' : 'bg-sunk text-ink-2')
         return <li key={name} className="min-w-0">{onChange ? <button type="button" aria-current={n === stage ? 'step' : undefined} title={`Set stage to ${name}`} onClick={() => onChange(n)} style={{ transitionDelay: `${on ? i * 35 : 0}ms` }} className={cx(cls, 'hover:brightness-95 focus-visible:-outline-offset-3')}>{inner}</button> : <span aria-current={n === stage ? 'step' : undefined} className={cls}>{inner}</span>}</li>
       })}
     </ol>
-  )
+    {/* No room for nine names on a phone, so the one that matters is written underneath. */}
+    <p aria-hidden className="mt-1.5 min-h-5.5 text-sm text-ink-2 sm:hidden">{stage > 0 && <span key={stage} className="fade-in"><span className="font-semibold text-ink">{STAGES[stage - 1]}</span>, stage {stage} of 9</span>}</p>
+  </>)
 }
 /** `sway` is how far, in degrees, it swings when the pointer passes. Give the link or card around it `sway-host` to swing from anywhere on it. */
 export const HangerIcon = ({ className, sway }: { className?: string; sway?: number }) => <svg data-sway={sway} viewBox="0 0 48 34" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" className={cx(sway ? 'sway' : null, className)} aria-hidden><path d="M19.5 8.5a4.7 4.7 0 1 1 6.6 4.3c-1.3.6-2.1 1.5-2.1 3v1.2M24 17 5.5 27.2c-2.3 1.3-1.4 4.3 1 4.3h35c2.4 0 3.3-3 1-4.3L24 17Z" /></svg>
@@ -242,7 +261,7 @@ export function ImagePicker({ value, onChange, folder, label = 'Picture', classN
       <span className="mb-1.5 block text-sm font-semibold">{label}</span>
       <input ref={input} type="file" accept="image/*" aria-label={label} tabIndex={-1} className="sr-only" onChange={(e) => { void take(e.target.files?.[0]); e.target.value = '' }} />
       {value && !busy ? <div className="overflow-hidden rounded-lg border border-line"><StudioImage path={value} alt={label} size="full" fit="contain" className="max-h-72 min-h-32 w-full bg-sunk" /><div className="flex gap-1 p-1.5"><Button size="sm" variant="ghost" icon={ArrowUpDown} onClick={() => input.current?.click()}>Replace</Button><Button size="sm" variant="ghost" icon={X} onClick={() => onChange(null)}>Remove</Button></div></div>
-        : <button type="button" disabled={busy} onClick={() => input.current?.click()} className={cx('flex min-h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-ink-2 transition-colors hover:border-chalk hover:text-ink', over ? 'border-chalk bg-chalk-soft' : 'border-line-strong/70')}>{busy ? <><LoaderCircle className="size-6 animate-spin" aria-hidden />Uploading</> : <><ImagePlus className="size-6" aria-hidden /><span className="font-semibold">Choose a picture</span><span className="text-sm">or drop or paste one here</span></>}</button>}
+        : <button type="button" disabled={busy} onClick={() => input.current?.click()} className={cx('flex min-h-32 w-full flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-4 py-6 text-ink-2 transition-colors hover:border-chalk hover:text-ink', over ? 'border-chalk bg-chalk-soft' : 'border-line-strong/70')}>{busy ? <><LoaderCircle className="size-6 animate-spin" aria-hidden />Uploading</> : <><ImagePlus className="size-6" aria-hidden /><span className="font-semibold">Choose a picture</span><span className="text-sm touch:hidden">or drop or paste one here</span></>}</button>}
     </div>
   )
 }

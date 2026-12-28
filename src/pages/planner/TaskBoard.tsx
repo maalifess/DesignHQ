@@ -14,7 +14,7 @@ import { calm, fadeAway, useGlide, useStagger } from '@/lib/motion'
 import { useNewParam } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Project, Task, TaskStatus } from '@/lib/types'
-import { Button, confirm, cx, DueChip, EmptyState, ErrorState, IconButton, Menu, SearchInput, Segmented, Select, Skeleton, type MenuItem } from '@/ui'
+import { Button, confirm, cx, DueChip, EmptyState, ErrorState, Filters, IconButton, Menu, SearchInput, Segmented, Select, Skeleton, type MenuItem } from '@/ui'
 import { dueGroup, type DueGroup } from './calendar'
 import { DoneButton, dropAnimation, Held, LIST, moveTask, PRIORITY, projectColour, statusPatch, STATUSES, Struck, TaskDialog, trashMany, useHold, useMedia, type TaskDraft } from './shared'
 
@@ -43,7 +43,7 @@ function CardBody({ task, project, held, onEdit, onMove, onDelete, menu = [], ha
     <div className="flex items-start">
       <DoneButton done={done} title={task.title} onClick={() => onMove(task, done ? 'todo' : 'done')} />
       <div className="min-w-0 flex-1 py-2">
-        <button type="button" onClick={() => onEdit(task)} className={cx('line-clamp-3 w-full text-left font-semibold break-words transition-colors duration-300 hover:underline', done && 'text-ink-2')}><Struck done={done}>{task.title}</Struck></button>
+        <button type="button" onClick={() => onEdit(task)} className={cx('tap block w-full text-left font-semibold transition-colors duration-300 hover:underline', done && 'text-ink-2')}><span className="line-clamp-3 break-words"><Struck done={done}>{task.title}</Struck></span></button>
         {task.notes && !brief && <p className="mt-0.5 line-clamp-2 text-sm break-words text-ink-2">{task.notes}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden">{!brief && <DueChip day={task.due_on} />}<Priority value={task.priority} /><ProjectTag project={project} /></div>
       </div>
@@ -246,10 +246,11 @@ export function TaskBoard() {
   if (error && !rows.length) return <ErrorState message={error} retry={retry} />
   const dragged = drag && !drag.down && byId.get(drag.id)
   return (<>
-    <div className="mb-5 grid grid-cols-2 items-center gap-2 md:flex md:flex-wrap">
-      <SearchInput label="Search tasks" value={search} onChange={(v) => { rearrange(); setSearch(v) }} className="col-span-2 md:w-56" />
+    <div className="mb-3 grid grid-cols-2 items-center gap-2 md:mb-5 md:flex md:flex-wrap">
+      <Filters active={Boolean(project) || Boolean(priority)} search={<SearchInput label="Search tasks" value={search} onChange={(v) => { rearrange(); setSearch(v) }} className="col-span-2 md:w-56" />}>
       <Select aria-label="Filter by collection" value={project} onChange={(e) => { rearrange(); setProject(e.target.value) }} className="md:w-48"><option value="">All collections</option><option value="none">No collection</option>{[...projects.values()].filter((p) => !p.archived_at || rows.some((t) => t.project_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</Select>
       <Select aria-label="Filter by priority" value={priority} onChange={(e) => { rearrange(); setPriority(e.target.value) }} className="md:w-40"><option value="">Any priority</option>{(['high', 'normal', 'low'] as const).map((p) => <option key={p} value={p}>{PRIORITY[p]}</option>)}</Select>
+      </Filters>
       <div className="col-span-2 flex items-center justify-between gap-2 md:ml-auto">
         <Segmented label="View" value={list ? 'list' : 'board'} onChange={(v) => setParams({ tab: 'tasks', ...(v === 'list' && { view: v }) }, { replace: true })} options={[{ value: 'board', label: 'Board', icon: Columns3 }, { value: 'list', label: 'List', icon: List }]} />
         <Button variant="primary" icon={Plus} onClick={() => setEditing({ ...draft(), status: phone && !list ? phoneCol : 'todo' })}>New task</Button>

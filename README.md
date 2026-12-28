@@ -29,6 +29,12 @@ npm run dev          # the real site, using .env
 
 `dev:local` prints the address and the test sign-in.
 
+## On a phone
+
+The site installs like an app: in Chrome on Android, menu, Add to Home screen; in Safari on an iPhone, Share, Add to Home Screen. Settings, Preferences says the same. The name, icons and shortcuts are in `public/manifest.webmanifest`. There is no offline copy, so it needs a connection and is always the latest version.
+
+In the styles, `touch:` is for fingers and `short:` is a phone held sideways. The sizes of the bars are the `--bar`, `--stick`, `--dock` and `--side` variables in `src/index.css`.
+
 ## First-time setup
 
 There is nothing to claim and no code to enter. Whoever signs in gets a studio of their own, made the first time they open it.

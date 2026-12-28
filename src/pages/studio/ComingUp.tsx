@@ -43,15 +43,15 @@ export function ComingUp({ data: { items, loading, error, retry } }: { data: Ret
 function Row({ item: i, repeat }: { item: Item; repeat: boolean }) {
   const n = daysUntil(i.day), d = fromDay(i.day), late = n < 0
   return (
-    <li data-flip={i.id} className="flex items-center gap-3 border-b border-line py-2.5">
+    <li data-flip={i.id} className="relative flex items-center gap-3 border-b border-line py-2.5">
       <div className={cx('w-12 shrink-0 self-start rounded-md py-1 text-center', late ? 'bg-bad-soft text-bad' : n === 0 ? 'bg-tape text-[#2a1019]' : 'text-ink', repeat && !late && 'invisible')}>
         <span className="block text-xs font-semibold">{d.toLocaleDateString('en-GB', { weekday: 'short' })}</span><span className="block text-lg leading-tight font-bold tabular-nums">{d.getDate()}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={i.to} className="block font-semibold break-words hover:underline">{i.title}</Link>
+        <Link to={i.to} className="block font-semibold break-words after:absolute after:inset-0 hover:underline">{i.title}</Link>
         <p className="text-sm text-ink-2"><span className={cx(late && 'font-semibold text-bad')}>{dueLabel(i.day)}</span>{i.time && ` at ${formatTime(i.time)}`}. {i.kind}{i.project && ` for ${i.project}`}</p>
       </div>
-      {i.event?.kind === 'deadline' && <IconButton icon={Check} label={`Mark ${i.title} done`} onClick={() => void markDone(i.event!)} />}
+      {i.event?.kind === 'deadline' && <IconButton icon={Check} className="relative" label={`Mark ${i.title} done`} onClick={() => void markDone(i.event!)} />}
     </li>
   )
 }

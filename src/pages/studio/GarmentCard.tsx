@@ -36,7 +36,7 @@ export function GarmentCard({ project: p, menu, className, order = 0 }: { projec
         <div ref={cloth} className="sway"><Hanger className="text-ink-2" /><div className="-mt-7 aspect-[5/7]"><div className={SHADOW} style={{ height: `${lengthOf(p.id)}%` }}><Garment cover={p.cover_path} palette={p.palette ?? []} className="h-full" /></div></div></div>
       </Link>
       <div className="mt-3 flex min-h-13 items-start gap-1">
-        <h3 className="min-w-0 flex-1 font-display text-lg leading-snug font-bold"><Link to={to} title={p.title} className="line-clamp-2 break-words hover:underline">{p.title}</Link></h3>
+        <h3 className="min-w-0 flex-1 font-display text-lg leading-snug font-bold"><Link to={to} title={p.title} className="tap block hover:underline"><span className="line-clamp-3 break-words sm:line-clamp-2">{p.title}</span></Link></h3>
         {menu && <div className="-mt-1.5 -mr-2">{menu}</div>}
       </div>
       <div className="mt-1.5 flex min-h-6 items-center gap-1.5">

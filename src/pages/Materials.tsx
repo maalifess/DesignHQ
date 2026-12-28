@@ -10,7 +10,7 @@ import { useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Material, MaterialKind, MaterialStatus } from '@/lib/types'
-import { Button, cx, EmptyState, ErrorState, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
+import { Button, cx, EmptyState, ErrorState, Filters, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
 import { letLeave, SETTLED } from './collection/moving'
 import { Budget } from './materials/Budget'
 import { csv, lineTotal, totals } from './materials/calc'
@@ -85,13 +85,14 @@ export default function Materials() {
       : <>
         <Budget {...sums} currency={currency} budget={project && project.budget !== null && Number(project.budget) > 0 ? toCents(Number(project.budget)) : null} />
         <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_11rem_14rem]">
-          <SearchInput className="col-span-2 md:col-span-1" label="Search materials" value={search} onChange={setSearch} />
-          <Select aria-label="Filter by kind" value={kind} onChange={(e) => setKind(e.target.value as MaterialKind | '')}><option value="">All kinds</option>{Object.entries(MATERIAL_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-          <CollectionFilter value={collection} onChange={setCollection} />
+          <Filters active={Boolean(kind) || collection !== 'all'} search={<SearchInput className="col-span-2 md:col-span-1" label="Search materials" value={search} onChange={setSearch} />}>
+            <Select aria-label="Filter by kind" value={kind} onChange={(e) => setKind(e.target.value as MaterialKind | '')}><option value="">All kinds</option>{Object.entries(MATERIAL_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
+            <CollectionFilter value={collection} onChange={setCollection} />
+          </Filters>
         </div>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-5 flex items-center justify-between gap-2">
           <Segmented label="Group by" value={groupBy} onChange={setGroupBy} options={[{ value: 'status', label: 'Status' }, { value: 'collection', label: 'Collection' }, { value: 'supplier', label: 'Supplier' }]} />
-          <Button variant="ghost" icon={Download} disabled={!shown.length} onClick={exportCsv}>Export list</Button>
+          <Button variant="ghost" icon={Download} disabled={!shown.length} onClick={exportCsv} title="Export list" className="max-sm:w-11 max-sm:px-0"><span className="max-sm:sr-only">Export list</span></Button>
         </div>
         {!shown.length ? <EmptyState icon={SearchX} title={scoped.length ? 'No materials match' : 'Nothing here yet'} action={scoped.length ? <Button onClick={() => { setSearch(''); setKind('') }}>Clear search</Button> : <><Button variant="primary" onClick={() => setEditing({ material: null, project: chosen })}>Add material</Button><Button onClick={() => setCollection('all')}>See all collections</Button></>}>{scoped.length ? 'Try another word or kind.' : 'Add the first thing this collection needs.'}</EmptyState>
           : <div ref={list} className={cx('relative space-y-6', first || SETTLED)}>{groups.map((g) => (

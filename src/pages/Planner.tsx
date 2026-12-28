@@ -15,7 +15,7 @@ export default function Planner() {
   const tab: Tab = TABS.find((t) => t.value === wanted)?.value ?? (params.has('day') ? 'calendar' : 'tasks')
   useTitle('Planner')
   return (<>
-    <PageHeader title="Planner" actions={<Segmented<Tab> label="Planner section" value={tab} onChange={(t) => setParams({ tab: t })} options={[...TABS]} />} />
+    <PageHeader title="Planner" actions={<Segmented<Tab> className="max-sm:[&_svg]:hidden" label="Planner section" value={tab} onChange={(t) => setParams({ tab: t })} options={[...TABS]} />} />
     <div key={tab} className="enter">{tab === 'tasks' ? <TaskBoard /> : tab === 'calendar' ? <CalendarView /> : <TimeLog />}</div>
   </>)
 }

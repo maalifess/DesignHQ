@@ -47,7 +47,7 @@ function Hero({ onNew }: { onNew: () => void }) {
   const { rows, loading, error, retry } = useRows('projects')
   const active = rows.filter((p) => !p.archived_at && !isFinished(p)).sort(byDue)
   return (
-    <section aria-label="Your collections" className="marking-paper -mx-4 -mt-6 border-y border-line bg-surface pt-7 shadow-soft sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border">
+    <section aria-label="Your collections" className="marking-paper -mx-4 -mt-4 border-y border-line bg-surface pt-7 shadow-soft sm:mx-0 sm:mt-0 sm:rounded-3xl sm:border">
       <Greeting />
       {error ? <div className="p-5 sm:p-7"><ErrorState message={error} retry={retry} /></div> : (
         <div className="relative mt-6">
@@ -124,8 +124,8 @@ function RecentSketches() {
       <div className="mb-3 flex items-center justify-between gap-3"><h2 id="recent-sketches" className="font-display text-xl font-bold">Recent sketches</h2>{rows.length > 0 && <Link to="/sketchbook" className={MORE}>Open sketchbook</Link>}</div>
       {loading ? <Skeleton className="h-72" /> : error ? <Trouble message={error} retry={retry} />
         : !list.length ? <div className="marking-paper flex flex-col items-start rounded-xl border-2 border-dashed border-line px-6 py-10"><PencilRuler className="mb-2 size-7 text-accent" aria-hidden /><p className="mb-4 text-ink-2">A blank page. Draw something small, or add a photo of a paper sketch.</p><LinkButton to="/sketchbook/new" icon={PencilRuler}>Start a sketch</LinkButton></div>
-          : <ul className="stagger grid grid-cols-2 gap-3 sm:grid-cols-4 sm:grid-rows-2">{list.map((s, i) => (
-            <li key={s.id} className={i === 0 ? 'col-span-2 sm:row-span-2' : undefined}>
+          : <ul className="stagger grid gap-3 max-sm:-mx-4 max-sm:snap-x max-sm:scroll-px-4 max-sm:auto-cols-max max-sm:grid-flow-col max-sm:overflow-x-auto max-sm:px-4 max-sm:pt-1 max-sm:pb-5 sm:grid-cols-4 sm:grid-rows-2">{list.map((s, i) => (
+            <li key={s.id} className={cx('max-sm:snap-start', i === 0 ? 'max-sm:w-60 sm:col-span-2 sm:row-span-2' : 'max-sm:w-45')}>
               <Link to={`/sketchbook/${s.id}`} className="group block h-full"><figure className="flex h-full flex-col"><div className={cx('lift relative w-full overflow-hidden rounded-xl border border-line shadow-soft group-hover:-translate-y-1 group-hover:shadow-lift', i === 0 ? 'aspect-4/3 sm:aspect-auto sm:flex-1' : 'aspect-square')}><StudioImage path={s.image_path} alt="" size={i === 0 ? 'full' : 'thumb'} className="absolute inset-0 size-full bg-white transition-[scale] duration-500 ease-out group-hover:scale-104" /></div><figcaption className="mt-1.5 truncate text-sm font-medium group-hover:underline">{s.title || 'Untitled sketch'}</figcaption></figure></Link>
             </li>))}</ul>}
     </section>

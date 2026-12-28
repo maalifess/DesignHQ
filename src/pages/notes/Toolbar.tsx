@@ -24,8 +24,8 @@ export function Toolbar({ editor }: { editor: Editor }) {
   })
   const c = () => { editor.view.focus(); return editor.chain().focus() } // view.focus() is immediate; the command waits a frame
   return (
-    <div className="no-print sticky top-16 z-20 border-b border-line bg-surface">
-      <div role="toolbar" aria-label="Formatting" className="flex gap-0.5 overflow-x-auto px-2 py-1.5">
+    <div className="no-print sticky top-(--stick) z-20 border-b border-line bg-surface">
+      <div role="toolbar" aria-label="Formatting" className="edges flex gap-0.5 overflow-x-auto px-2 py-1.5">
         <Tools tools={[{ label: 'Undo', icon: Undo2, disabled: !on.undo, run: () => c().undo().run() }, { label: 'Redo', icon: Redo2, disabled: !on.redo, run: () => c().redo().run() }]} />
         <Divider />
         <Tools tools={[

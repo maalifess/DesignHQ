@@ -161,7 +161,7 @@ export function CalendarView() {
   return (<>
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
       {!agenda && <div className="flex w-full items-center gap-1 md:w-auto">
-        <h2 aria-live="polite" className="mr-auto font-display text-2xl font-bold md:min-w-52"><span ref={name} className="inline-block">{monthName(day)}</span></h2>
+        <h2 aria-live="polite" className="mr-auto font-display text-[1.375rem] font-bold whitespace-nowrap sm:text-2xl md:min-w-52"><span ref={name} className="inline-block">{monthName(day)}</span></h2>
         <IconButton icon={ChevronLeft} label="Previous month" onClick={() => travel(shiftMonth(day, -1))} />
         <Button size="sm" className="min-h-10" onClick={() => travel(today())}>Today</Button>
         <IconButton icon={ChevronRight} label="Next month" onClick={() => travel(shiftMonth(day, 1))} />

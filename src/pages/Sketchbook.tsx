@@ -8,7 +8,7 @@ import { useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
 import type { Sketch, SketchFull } from '@/lib/types'
-import { Button, cx, Dialog, EmptyState, ErrorState, Field, LinkButton, Menu, PageHeader, ProjectSelect, SearchInput, Select, Skeleton, StudioImage } from '@/ui'
+import { Button, cx, Dialog, EmptyState, ErrorState, Field, Filters, LinkButton, Menu, PageHeader, ProjectSelect, SearchInput, Select, Skeleton, StudioImage } from '@/ui'
 import { docImages, readDoc, swapPaths } from './sketch/model'
 import { download, flatten, loadFont, loadPictures, makeCanvas, toPng } from './sketch/render'
 import { inflight } from './sketch/saver'
@@ -151,10 +151,9 @@ export default function Sketchbook() {
     <div onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }} onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setOver(false); void addPhotos([...e.dataTransfer.files]) }} className={cx('rounded-xl outline-3 outline-offset-8 outline-dashed transition-[outline-color] duration-200', over ? 'outline-chalk' : 'outline-transparent')}>
       <PageHeader title="Sketchbook" description="Draw here, or photograph what you drew on paper." actions={<>{uploadButton}{newButton}</>} />
       <input ref={file} type="file" accept="image/*" multiple aria-label="Photo of a sketch" tabIndex={-1} className="sr-only" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void addPhotos(f) }} />
-      {rows.length > 0 && <div className="enter mb-6 flex flex-wrap gap-2 [animation-delay:60ms]">
-        <SearchInput label="Search sketches" value={query} onChange={setQuery} className="w-full sm:w-72" />
+      {rows.length > 0 && <div className="enter mb-5 flex flex-wrap gap-2 [animation-delay:60ms] sm:mb-6"><Filters active={Boolean(collection) || favourites} search={<SearchInput label="Search sketches" value={query} onChange={setQuery} className="sm:w-72" />}>
         <Select aria-label="Collection" value={collection} onChange={(e) => setCollection(e.target.value)} className="min-w-0 flex-1 sm:max-w-60"><option value="">All collections</option>{inUse.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}<option value="none">No collection</option></Select>
-        <Button icon={Heart} aria-pressed={favourites} onClick={() => setFavourites(!favourites)} className={cx('[&>svg]:transition-[fill,scale] [&>svg]:duration-300 [&>svg]:ease-spring', favourites ? 'border-wine! bg-blush! text-accent! [&>svg]:scale-115 [&>svg]:fill-current' : '[&>svg]:fill-transparent')}>Favourites</Button>
+        <Button icon={Heart} aria-pressed={favourites} onClick={() => setFavourites(!favourites)} className={cx('[&>svg]:transition-[fill,scale] [&>svg]:duration-300 [&>svg]:ease-spring', favourites ? 'border-wine! bg-blush! text-accent! [&>svg]:scale-115 [&>svg]:fill-current' : '[&>svg]:fill-transparent')}>Favourites</Button></Filters>
       </div>}
       <div ref={wall}>
         {loading ? <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">{[52, 68, 44, 60].map((h) => <Skeleton key={h} className={{ 52: 'h-52', 68: 'h-68', 44: 'h-44', 60: 'h-60' }[h]} />)}</div>

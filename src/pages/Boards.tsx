@@ -19,7 +19,7 @@ type View = 'boards' | 'inspiration'
 export default function Boards() {
   const [params, setParams] = useSearchParams()
   const view: View = params.get('view') === 'inspiration' ? 'inspiration' : 'boards'
-  const switcher = <Segmented<View> label="View" value={view} onChange={(v) => setParams((p) => { if (v === 'boards') p.delete('view'); else p.set('view', v); return p }, { replace: true })} options={[{ value: 'boards', label: 'Boards' }, { value: 'inspiration', label: 'Inspiration' }]} />
+  const switcher = <Segmented<View> className="max-sm:w-full" label="View" value={view} onChange={(v) => setParams((p) => { if (v === 'boards') p.delete('view'); else p.set('view', v); return p }, { replace: true })} options={[{ value: 'boards', label: 'Boards' }, { value: 'inspiration', label: 'Inspiration' }]} />
   return view === 'boards' ? <BoardList switcher={switcher} /> : <InspirationWall switcher={switcher} />
 }
 
@@ -46,8 +46,8 @@ function BoardList({ switcher }: { switcher: React.ReactNode }) {
   const make = <Button variant="primary" icon={Plus} onClick={() => setMaking({ project_id: project && project !== 'none' ? project : null })}>Make board</Button>
   return (<>
     <PageHeader title="Mood boards" description="Pin pictures, colours and notes together until the idea is clear." actions={make} />
-    <div className="mb-6 flex flex-wrap items-center gap-3">{switcher}
-      {rows.length > 0 && <><SearchInput value={q} onChange={setQ} label="Search boards" className="min-w-44 flex-1 sm:max-w-64" />{used.length > 0 && <Select aria-label="Show boards from" value={project} onChange={(e) => setProject(e.target.value)} className="w-full sm:w-52"><option value="">All collections</option>{used.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}<option value="none">No collection</option></Select>}</>}
+    <div className="mb-5 flex flex-wrap items-center gap-2 sm:mb-6 sm:gap-3">{switcher}
+      {rows.length > 0 && <><SearchInput value={q} onChange={setQ} label="Search boards" className="min-w-34 flex-1 sm:min-w-44 sm:max-w-64" />{used.length > 0 && <Select aria-label="Show boards from" value={project} onChange={(e) => setProject(e.target.value)} className="min-w-34 flex-1 sm:w-52 sm:flex-none"><option value="">All collections</option>{used.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}<option value="none">No collection</option></Select>}</>}
     </div>
     {loading ? <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-4/3 rounded-2xl" />)}</div> : error ? <ErrorState message={error} retry={retry} />
       : !rows.length ? <EmptyState icon={Images} title="Start your first mood board" action={make}>Drop in pictures, pull colours from them, and write down what they make you think of.</EmptyState>
@@ -69,7 +69,7 @@ function BoardTile({ b, project, copying, onDuplicate, onEdit }: { b: Moodboard;
         </div>
       </Link>
       <div className="mt-2.5 flex items-start gap-2"><div className="min-w-0 flex-1">
-        <h2 className="truncate font-display text-xl font-bold"><Link to={`/boards/${b.id}`} tabIndex={-1}>{b.title}</Link></h2>
+        <h2 className="font-display text-xl font-bold"><Link to={`/boards/${b.id}`} tabIndex={-1} className="tap block truncate">{b.title}</Link></h2>
         {project && <p className="truncate text-sm">{project}</p>}
         <p className="truncate text-sm text-ink-2">{pictures ? `${plural(pictures, 'picture')}, changed` : 'Changed'} {ago(b.updated_at)}</p>
         <Swatches palette={b.palette.slice(0, 10)} size="sm" className="mt-2" />

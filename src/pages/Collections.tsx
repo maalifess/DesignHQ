@@ -88,10 +88,10 @@ export default function Collections() {
   return (<>
     <PageHeader title="Collections" actions={<Button variant="primary" icon={Plus} onClick={add}>New collection</Button>} />
     {error ? <ErrorState message={error} retry={retry} /> : (<>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Segmented label="Show" value={show} onChange={(v) => setParam('show', v, 'active')} options={SHOW.map((s) => ({ ...s, count: loading ? undefined : count(s.value) }))} />
-        <SearchInput label="Search collections" value={query} onChange={setQuery} className="min-w-40 flex-1 sm:max-w-xs" />
-        <Select aria-label="Sort by" value={sort} onChange={(e) => setParam('sort', e.target.value, 'due')} className="w-40 sm:ml-auto">{Object.entries(SORT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
+      <div className="mb-5 flex flex-wrap items-center gap-2 sm:gap-3">
+        <Segmented className="max-sm:w-full" label="Show" value={show} onChange={(v) => setParam('show', v, 'active')} options={SHOW.map((s) => ({ ...s, count: loading ? undefined : count(s.value) }))} />
+        <SearchInput label="Search collections" value={query} onChange={setQuery} className="min-w-34 flex-1 sm:min-w-40 sm:max-w-xs" />
+        <Select aria-label="Sort by" value={sort} onChange={(e) => setParam('sort', e.target.value, 'due')} className="w-36 sm:ml-auto sm:w-40">{Object.entries(SORT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
       </div>
       {!loading && !list.length ? (
         query.trim() ? <EmptyState icon={SearchX} title={`No ${show} collections match “${query.trim()}”`} action={<>{elsewhere.map((s) => <Button key={s.value} onClick={() => setParam('show', s.value, 'active')}>Show {count(s.value)} {s.label.toLowerCase()}</Button>)}<Button variant="ghost" onClick={() => setQuery('')}>Clear search</Button></>} />

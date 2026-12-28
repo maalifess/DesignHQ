@@ -41,9 +41,19 @@ html[data-theme='dark'] {
   --shadow-float: 0 2px 6px rgb(var(--shade) / 0.12), 0 28px 60px -20px rgb(var(--shade) / 0.45);
 }
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* `touch:` is for fingers. `short:` is a phone held sideways, where height is what runs out. */
+@custom-variant touch (@media (pointer: coarse));
+@custom-variant short (@media (min-width: 34rem) and (max-width: 63.99rem) and (max-height: 30rem));
+
+/* The app's own bars. Boards and sticky rows are measured against these, so change them here only.
+   --bar is the top bar, --stick how much of it stays put, --dock the menu along the bottom, --side the same menu down the side of a phone held sideways. */
+:root { --bar: 4rem; --stick: 4rem; --dock: calc(3.75rem + env(safe-area-inset-bottom)); --side: 0px; }
+@media (min-width: 34rem) and (max-width: 63.99rem) and (max-height: 30rem) { :root { --bar: 3.25rem; --stick: 0px; --dock: 0px; --side: calc(4.75rem + env(safe-area-inset-left)); } }
+@media (min-width: 64rem) { :root { --dock: 0px; } }
 
 @layer base {
-  html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+  html { font-size: 16px; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+  a, button, input, select, textarea, label, summary { touch-action: manipulation; }
   body { @apply bg-paper font-sans text-ink antialiased; font-size: 0.9375rem; line-height: 1.5; min-height: 100dvh; }
   body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(58rem 40rem at 96% -8%, var(--glow), transparent 68%), radial-gradient(46rem 36rem at 22% 108%, var(--glow-2), transparent 70%); }
   h1, h2, h3 { text-wrap: balance; }
@@ -70,7 +80,12 @@ html[data-theme='dark'] {
   }
   .control {
     @apply w-full rounded-md border border-line-strong/70 bg-surface px-3 text-ink transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-ink-2/70 hover:border-line-strong focus:border-chalk focus:outline-2 focus:outline-offset-0 focus:outline-chalk focus:shadow-[0_0_0_5px_color-mix(in_srgb,var(--chalk)_16%,transparent)] disabled:opacity-60;
-    min-height: 2.625rem;
+    min-height: 2.625rem; text-overflow: ellipsis;
+  }
+  @media (pointer: coarse) {
+    .control { min-height: 2.75rem; }
+    /* Room for a fingertip around a single line of text, without moving anything. */
+    .tap { padding-block: 0.6875rem; margin-block: -0.6875rem; }
   }
   /* Cloth: soft folds and a turned hem over whatever fills it. */
   .drape { position: relative; }
@@ -101,6 +116,13 @@ html[data-theme='dark'] {
    Arrivals rise a little and settle; nothing takes longer than half a second or so. The hangers are in lib/motion.tsx.
    .enter one thing   .stagger its children, one after another   .page-in a whole page   .lift a card under the pointer
    .hang-in along the rail   .tape-in a tape pulled out   .grow-in bars from the floor   .pop-in a small spring   .draw-in a drawn line */
+/* A row that scrolls sideways fades at whichever end has more. */
+@utility edges {
+  @supports (animation-timeline: scroll()) { mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); animation: edges linear both; animation-timeline: scroll(self inline); }
+}
+@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes edges { 0% { --fade-l: 0px; --fade-r: 2rem } 12% { --fade-l: 2rem } 88% { --fade-r: 2rem } 100% { --fade-l: 2rem; --fade-r: 0px } }
 @keyframes enter { from { opacity: 0; translate: 0 14px } }
 @keyframes fade { from { opacity: 0 } }
 @keyframes hang-in { from { opacity: 0; translate: 90px 0 } }

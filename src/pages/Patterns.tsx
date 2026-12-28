@@ -12,7 +12,7 @@ import { GlideList, letLeave } from '@/pages/collection/moving'
 import { duplicatePattern } from '@/pages/pattern/duplicate'
 import { GarmentDrawing } from '@/pages/pattern/GarmentDrawing'
 import { nextNumber } from '@/pages/pattern/grade'
-import { Button, cx, Dialog, EmptyState, ErrorState, Field, Input, Menu, PageHeader, ProjectSelect, SearchInput, Segmented, Select, Skeleton, StudioImage } from '@/ui'
+import { Button, cx, Dialog, EmptyState, ErrorState, Field, Filters, Input, Menu, PageHeader, ProjectSelect, SearchInput, Segmented, Select, Skeleton, StudioImage } from '@/ui'
 
 const STAGE_KEYS = Object.keys(PATTERN_STAGE) as PatternStage[]
 const SORTS = { newest: 'Newest first', changed: 'Last changed', number: 'Pattern number', title: 'Title A to Z' } as const
@@ -60,13 +60,14 @@ export default function Patterns() {
     {error && !rows.length ? <ErrorState message={error} retry={retry} /> : loading ? <Drawer label="Opening the drawer">{Array.from({ length: 5 }, (_, i) => <li key={i}><Skeleton className="aspect-[5/7] w-full" /></li>)}</Drawer>
       : !rows.length ? <EmptyState icon={Scissors} title="The drawer is empty" action={<Button variant="primary" icon={Plus} onClick={() => setAdding({ project: null })}>Add pattern</Button>}>Add your first block. You can keep its pieces, size chart and PDF together in one envelope.</EmptyState>
         : <>
-          <div className="mb-5 grid gap-3 lg:flex lg:items-center">
-            <SearchInput value={q} onChange={(v) => put('q', v)} label="Search patterns" className="lg:w-64" />
-            <Segmented label="Stage" value={stage} onChange={(v) => put('stage', v === 'all' ? '' : v)} options={[{ value: 'all', label: 'All', count: found.length }, ...STAGE_KEYS.map((s) => ({ value: s, label: PATTERN_STAGE[s], count: found.filter((p) => p.stage === s).length }))]} />
-            <div className="grid grid-cols-2 gap-3 lg:ml-auto lg:flex">
+          <div className="mb-5 grid gap-2 sm:gap-3 lg:flex lg:items-center">
+            <Filters active={Boolean(category) || sort !== 'newest'} search={<SearchInput value={q} onChange={(v) => put('q', v)} label="Search patterns" className="lg:w-64" />} between={
+              <Segmented className="max-sm:*:px-1.5" label="Stage" value={stage} onChange={(v) => put('stage', v === 'all' ? '' : v)} options={[{ value: 'all', label: 'All', count: found.length }, ...STAGE_KEYS.map((s) => ({ value: s, label: PATTERN_STAGE[s], count: found.filter((p) => p.stage === s).length }))]} />}>
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:ml-auto lg:flex">
               <Select aria-label="Category" value={category} onChange={(e) => put('category', e.target.value)} className="lg:w-40"><option value="">All categories</option>{[...new Set([...categories, ...(category ? [category] : [])])].map((c) => <option key={c}>{c}</option>)}</Select>
               <Select aria-label="Sort by" value={sort} onChange={(e) => put('sort', e.target.value === 'newest' ? '' : e.target.value)} className="lg:w-44">{Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select>
-            </div>
+              </div>
+            </Filters>
           </div>
           {shown.length ? <Drawer label={shown.length === rows.length ? plural(rows.length, 'pattern') : `${shown.length} of ${plural(rows.length, 'pattern')}`}>{shown.map((p) => <Envelope key={p.id} p={p} project={p.project_id ? projects.get(p.project_id)?.title : undefined} busy={copying === p.id} onDuplicate={() => void duplicate(p)} />)}</Drawer>
             : <EmptyState icon={Scissors} title="Nothing filed under that" action={<Button onClick={() => setFilters({})}>Clear filters</Button>}>Try a different word, category or stage.</EmptyState>}

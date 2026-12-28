@@ -11,8 +11,8 @@ export function Budget({ spent, toBuy, budget, currency }: { spent: number; toBu
   const pct = (n: number) => `${(n / full) * 100}%`
   const spentNow = useTally(spent), toBuyNow = useTally(toBuy), restNow = useTally(budget === null ? 0 : Math.abs(budget - all))
   return (
-    <section aria-label="Totals" className="enter mb-6 rounded-2xl border border-line bg-surface p-5 shadow-soft">
-      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+    <section aria-label="Totals" className="enter mb-4 rounded-2xl border border-line bg-surface p-4 shadow-soft sm:mb-6 sm:p-5">
+      <dl className="flex flex-wrap gap-x-8 gap-y-3 sm:gap-x-10">
         <div className="min-w-0"><dt className="flex items-center gap-2 text-sm text-ink-2"><span aria-hidden className="size-3 rounded-xs bg-tape" />Spent</dt><dd className="text-2xl font-bold break-words tabular-nums sm:text-3xl">{m(spentNow)}</dd></div>
         <div className="min-w-0"><dt className="flex items-center gap-2 text-sm text-ink-2"><span aria-hidden className="size-3 rounded-xs border border-tape bg-tape/35" />Still to buy</dt><dd className="text-2xl font-bold break-words tabular-nums sm:text-3xl">{m(toBuyNow)}</dd></div>
         {budget !== null && <div className="enter min-w-0 sm:ml-auto sm:text-right"><dt className="text-sm text-ink-2">{over ? 'Over budget' : 'Left in the budget'}</dt><dd className={cx('flex items-center gap-2 text-2xl font-bold break-words tabular-nums sm:text-3xl sm:justify-end transition-colors duration-300', over && 'text-bad')}>{over && <TriangleAlert className="pop-in size-6 shrink-0" aria-hidden />}{m(restNow)}</dd></div>}

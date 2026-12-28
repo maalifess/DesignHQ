@@ -93,7 +93,7 @@ async function inspiration(open) {
     await form.getByText('Use a web address').waitFor(); await url.fill('example.com/plum'); await button('Save details').click(); await form.waitFor({ state: 'detached' })
     const link = page.getByRole('link', { name: 'example.com' }).first(); assert.equal(await link.getAttribute('href'), 'https://example.com/plum'); assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
     await button('Purple').click(); assert.equal(await button(`Open Amber ${id}`).count(), 0); await button('Purple').click()
-    await button(`Open Amber ${id}`).click(); await page.getByText('1 of 2').waitFor(); await page.keyboard.press('ArrowRight'); await page.getByText('2 of 2').waitFor()
+    await page.getByRole('button', { name: /^Open (Amber|Plum) / }).first().click() /* they upload side by side, so either can be the newest */; await page.getByText('1 of 2').waitFor(); await page.keyboard.press('ArrowRight'); await page.getByText('2 of 2').waitFor()
     await page.getByRole('dialog').getByRole('button', { name: 'Add to board' }).click()
     const add = page.getByRole('dialog').last(); await add.getByLabel('Board', { exact: true }).selectOption('new'); await add.getByLabel('Name for the new board').fill(title); await button('Make board and add').click(); await page.getByText(`Added to ${title}`).waitFor()
     await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Boards', exact: true }).click(); await page.getByRole('link', { name: title, exact: true }).first().click()

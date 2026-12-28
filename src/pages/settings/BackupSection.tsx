@@ -32,7 +32,7 @@ function Save() {
   }
   return (
     <Panel title="Download a backup">
-      <p className="text-ink-2">One file with everything you have made here, including what is in the trash. Keep a copy somewhere other than this computer.</p>
+      <p className="text-ink-2">One file with everything you have made here, including what is in the trash. Keep a copy somewhere other than this device.</p>
       <div className="my-5 max-w-md"><Switch checked={pictures} onChange={setPictures} label="Include pictures and pattern files" hint="Makes a much bigger file, but a complete one." /></div>
       <Button variant="primary" icon={Download} busy={Boolean(work)} onClick={() => void run()}>Download backup</Button>
       {work && <Meter done={work[0]} total={work[1]} label={work[1] ? 'Packing pictures' : 'Gathering your work'} />}

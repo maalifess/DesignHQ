@@ -71,7 +71,7 @@ export default async function (open) {
     // Trash with Undo, then tidy up.
     await menu(copyName, 'Move to trash')
     await garment(copyName).waitFor({ state: 'detached' })
-    await page.getByRole('button', { name: 'Undo' }).last().click()
+    await page.locator('[data-toast]', { hasText: `Moved "${copyName}" to the trash` }).getByRole('button', { name: 'Undo' }).click() // its own Undo, not the one from unarchiving, which is still on screen
     await garment(copyName).waitFor()
     for (const t of [copyName, name]) { await menu(t, 'Move to trash'); await garment(t).waitFor({ state: 'detached' }) }
 

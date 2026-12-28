@@ -8,7 +8,7 @@ import { ago } from '@/lib/format'
 import { Pill, useGlide, useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import type { Note } from '@/lib/types'
-import { Button, cx, EmptyState, ErrorState, LinkButton, Menu, SearchInput, Select, Skeleton } from '@/ui'
+import { Button, cx, EmptyState, ErrorState, Filters, LinkButton, Menu, SearchInput, Select, Skeleton } from '@/ui'
 import { CollectionFilter, inCollection, type CollectionChoice } from './notes/CollectionFilter'
 import { BLANK, noteTitle, plainText, TEMPLATES, UNTITLED, type Template } from './notes/content'
 import { NoteEditor } from './notes/NoteEditor'
@@ -70,15 +70,14 @@ export default function Notes() {
     <div className="grid items-start gap-6 print:block lg:grid-cols-[19rem_minmax(0,1fr)]">
       <section aria-label="All notes" className={cx('no-print min-w-0 max-lg:[animation:enter_0.4s_var(--ease-out)_backwards] lg:sticky lg:top-22 lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col', id && 'hidden')}>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="font-display text-3xl leading-tight font-bold sm:text-4xl lg:text-3xl">Notes</h1>
+          <h1 className="font-display text-[1.75rem] leading-tight font-bold sm:text-4xl lg:text-3xl">Notes</h1>
           <div className="flex gap-2"><Button variant="primary" icon={Plus} busy={busy} onClick={() => void add()}>New note</Button>
-            <Menu label="New note from a template" icon={NotebookPen} className="border border-line-strong/70 bg-surface" items={TEMPLATES.map((t) => ({ label: t.label, onSelect: () => void add(t) }))} /></div>
+            <Menu label="New note from a template" icon={NotebookPen} className="border border-line-strong/70 bg-surface touch:size-11" items={TEMPLATES.map((t) => ({ label: t.label, onSelect: () => void add(t) }))} /></div>
         </div>
-        <SearchInput className="mt-4" label="Search notes" value={search} onChange={(v) => useList.setState({ search: v })} />
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2"><Filters active={Boolean(category) || collection !== 'all'} search={<SearchInput className="sm:col-span-2" label="Search notes" value={search} onChange={(v) => useList.setState({ search: v })} />}>
           <Select aria-label="Filter by category" value={category} onChange={(e) => useList.setState({ category: e.target.value })}><option value="">All categories</option>{categories.map((c) => <option key={c}>{c}</option>)}</Select>
           <CollectionFilter value={collection} onChange={(v) => useList.setState({ collection: v })} />
-        </div>
+        </Filters></div>
         <div ref={scroller} onScroll={(e) => useList.setState({ scroll: e.currentTarget.scrollTop })} className="-mx-1 mt-3 px-1 py-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {loading ? <div className="space-y-2">{[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-22" />)}</div>
             : error && !rows.length ? <ErrorState message={error} retry={retry} />

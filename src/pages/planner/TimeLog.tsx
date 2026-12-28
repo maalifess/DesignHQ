@@ -121,7 +121,7 @@ export function TimeLog() {
           <IconButton icon={ChevronRight} label="Next week" disabled={week >= thisWeek} onClick={() => setAnchor(shiftDay(week, 7))} />
         </div>
         <Menu label="Export time" icon={Download} items={[{ label: week === thisWeek ? 'Export this week' : 'Export the week shown', icon: Download, onSelect: () => exportCsv([...new Set(inWeek.map((p) => p.entry))], `studio-time-${week}.csv`) }, { label: 'Export everything', icon: Download, onSelect: () => exportCsv(rows, 'studio-time.csv') }]} />
-        <Button icon={Plus} onClick={() => setDialog({ entry: null, project: null })}>Add past time</Button>
+        <Button icon={Plus} className="max-sm:flex-1" onClick={() => setDialog({ entry: null, project: null })}>Add past time</Button>
       </div>
       {loading ? <Skeleton className="h-64" /> : !inWeek.length ? <EmptyState icon={Clock} title={week === thisWeek ? 'No time logged this week' : 'No time logged that week'}>Start the timer when you sit down to work, or add time you have already spent.</EmptyState>
         : <div ref={glide} className="enter relative grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
