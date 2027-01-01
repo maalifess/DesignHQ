@@ -114,14 +114,17 @@ const lite = <T extends TableName>(row: Row<T>): Tables[T] => {
   const { document: _omit, ...rest } = row as SketchFull
   return rest as unknown as Tables[T]
 }
-function fail(table: TableName, error: unknown): null {
+/** What to say instead of the general message when something there can only be one of is already taken. */
+type OnClash = () => void
+function fail(table: TableName, error: unknown, onClash?: OnClash): null {
   stale.add(table)
-  toast.error(explain(error))
+  if (onClash && (error as { code?: string } | null)?.code === '23505') onClash()
+  else toast.error(explain(error))
   return null
 }
 
 /** Adds a row. Resolves to the saved row, or null if it failed (the person has already been told). */
-export function createRow<T extends TableName>(table: T, values: Insert<T>): Promise<Row<T> | null> {
+export function createRow<T extends TableName>(table: T, values: Insert<T>, onClash?: OnClash): Promise<Row<T> | null> {
   const now = new Date().toISOString()
   const id = (values as { id?: string }).id ?? crypto.randomUUID()
   return enqueue(`${table}:${id}`, () => tracked(table, async () => {
@@ -134,12 +137,12 @@ export function createRow<T extends TableName>(table: T, values: Insert<T>): Pro
       const [, ascending] = ORDER[table] ?? ['', false]
       patchList(table, (rows) => { const rest = rows.filter((r) => r.id !== id); return ascending ? [...rest, lite<T>(data as Row<T>)] : [lite<T>(data as Row<T>), ...rest] })
       return data as Row<T>
-    } catch (e) { return fail(table, e) }
+    } catch (e) { return fail(table, e, onClash) }
   }))
 }
 
 /** Changes a row; the screen updates at once. Resolves to the saved row, or null if it failed. */
-export function updateRow<T extends TableName>(table: T, id: string, patch: Patch<T>): Promise<Row<T> | null> {
+export function updateRow<T extends TableName>(table: T, id: string, patch: Patch<T>, onClash?: OnClash): Promise<Row<T> | null> {
   patchList(table, (rows) => rows.map((r) => (r.id === id ? { ...r, ...lite<T>(patch as Row<T>), updated_at: new Date().toISOString() } : r)))
   queryClient.setQueryData<Row<T> | null>([table, 'one', id], (r) => (r ? ({ ...r, ...patch } as Row<T>) : r))
   return enqueue(`${table}:${id}`, () => tracked(table, async () => {
@@ -147,7 +150,7 @@ export function updateRow<T extends TableName>(table: T, id: string, patch: Patc
       const { data, error } = await supabase.from(table).update(patch as never).eq('id', id).select().single()
       if (error) throw error
       return data as Row<T>
-    } catch (e) { void queryClient.invalidateQueries({ queryKey: [table, 'one', id] }); return fail(table, e) }
+    } catch (e) { void queryClient.invalidateQueries({ queryKey: [table, 'one', id] }); return fail(table, e, onClash) }
   }))
 }
 

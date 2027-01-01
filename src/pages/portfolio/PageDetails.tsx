@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { slugify } from '@/lib/format'
-import { toast, useToasts } from '@/lib/toast'
+import { toast } from '@/lib/toast'
 import type { Profile } from '@/lib/types'
 import { Button, Dialog, Field, Input, Textarea } from '@/ui'
 import { cleanEmail, instagramHandle } from './links'
 
 /** Title, introduction, contact details and address of the public page. */
-export function PageDetails({ profile, save, publish, onClose }: { profile: Profile; save: (p: Partial<Profile>) => Promise<unknown>; publish: boolean; onClose: () => void }) {
+export function PageDetails({ profile, save, publish, onClose }: { profile: Profile; save: (p: Partial<Profile>, onClash?: () => void) => Promise<unknown>; publish: boolean; onClose: () => void }) {
   const [f, setF] = useState(() => ({
     title: profile.portfolio_title ?? '', bio: profile.portfolio_bio ?? '', email: profile.portfolio_email ?? '', instagram: profile.portfolio_instagram ?? '',
     slug: profile.portfolio_slug ?? slugify(`${profile.full_name || profile.display_name || 'my'} portfolio`),
@@ -22,12 +22,9 @@ export function PageDetails({ profile, save, publish, onClose }: { profile: Prof
     if (slugError || emailError || instaError || busy) return
     setBusy(true)
     const insta = instagramHandle(f.instagram)
-    const ok = await save({ portfolio_title: f.title.trim() || null, portfolio_bio: f.bio.trim() || null, portfolio_email: cleanEmail(f.email), portfolio_instagram: insta && `@${insta}`, portfolio_slug: slug, ...(publish && { portfolio_published: true }) })
+    const ok = await save({ portfolio_title: f.title.trim() || null, portfolio_bio: f.bio.trim() || null, portfolio_email: cleanEmail(f.email), portfolio_instagram: insta && `@${insta}`, portfolio_slug: slug, ...(publish && { portfolio_published: true }) }, () => setTaken(slug)) // said next to the field
     setBusy(false)
-    if (ok) { toast.ok(publish ? 'Page published' : 'Page details saved'); onClose(); return }
-    // The shared error message is technical here, so say it next to the field instead.
-    const clash = useToasts.getState().items.find((t) => /duplicate key|unique constraint/i.test(t.message))
-    if (clash) { useToasts.getState().remove(clash.id); setTaken(slug) }
+    if (ok) { toast.ok(publish ? 'Page published' : 'Page details saved'); onClose() }
   }
   return (
     <Dialog open onClose={onClose} title={publish ? 'Before you publish' : 'Page details'} onSubmit={() => void submit()} footer={<><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>{publish ? 'Save and publish' : 'Save details'}</Button></>}>

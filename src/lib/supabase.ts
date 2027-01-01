@@ -34,6 +34,7 @@ export function explain(error: unknown): string {
   const e = error as { message?: string; code?: string } | null
   const m = e?.message ?? ''
   if (/fetch|network|load failed/i.test(m)) return "Can't reach the studio. Check your internet connection and try again."
+  if (e?.code === '23505') return 'That already exists. Reload the page to see the latest.'
   if (/invalid login/i.test(m)) return "That email and password don't match."
   if (/email not confirmed/i.test(m)) return 'Open the confirmation link in your email first, then sign in.'
   // Supabase's own email service only writes to the people who run the project, and only a few times an hour.

@@ -9,7 +9,8 @@ import { Button, Dialog, Field, IconButton, Input, ProjectSelect } from '@/ui'
 export function useTimer() {
   const { rows } = useRows('time_entries')
   const running = rows.find((t) => !t.ended_at) ?? null
-  const start = (project_id: string | null, note = '') => running ? Promise.resolve(null) : createRow('time_entries', { project_id, note, started_at: new Date().toISOString(), ended_at: null })
+  // One may have been started elsewhere since this page last looked. A save that fails loads the entries again, so that timer then shows here.
+  const start = (project_id: string | null, note = '') => running ? Promise.resolve(null) : createRow('time_entries', { project_id, note, started_at: new Date().toISOString(), ended_at: null }, () => toast.error('A timer is already running on another device'))
   const stop = async () => { if (!running) return; const row = await updateRow('time_entries', running.id, { ended_at: new Date(Math.max(Date.now(), Date.parse(running.started_at))).toISOString() }); if (row) toast.ok(`Logged ${duration(Date.now() - Date.parse(running.started_at))}`) }
   return { running, start, stop }
 }

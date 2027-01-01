@@ -78,7 +78,7 @@ export function useProfile() {
   const { userId } = useAuth()
   const { rows, loading } = useRows('profiles')
   const profile = rows.find((p) => p.id === userId) ?? null
-  const save = useCallback((patch: Partial<Profile>) => (userId ? updateRow('profiles', userId, patch) : Promise.resolve(null)), [userId])
+  const save = useCallback((patch: Partial<Profile>, onClash?: () => void) => (userId ? updateRow('profiles', userId, patch, onClash) : Promise.resolve(null)), [userId])
   return { profile, loading, save, about: profile?.about ?? NOTHING, name: profile?.display_name || profile?.full_name || '', units: profile?.units ?? 'cm', currency: profile?.currency || 'PKR' } as const
 }
 const NOTHING: About = {}
