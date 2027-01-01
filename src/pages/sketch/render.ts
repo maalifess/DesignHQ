@@ -212,9 +212,3 @@ export function flatten(d: Doc, { scale = 1, background = true, guide = false, c
   return out.canvas
 }
 export const toPng = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), 'image/png'))
-export function download(blob: Blob, name: string) {
-  const a = document.createElement('a'), url = URL.createObjectURL(blob)
-  a.href = url; a.download = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Sketch'}.png`
-  document.body.append(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 30_000)
-}

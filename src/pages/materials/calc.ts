@@ -18,10 +18,3 @@ export function safeUrl(text: string | null | undefined): string | null {
     return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') ? url.href : null
   } catch { return null }
 }
-/** One CSV cell. Text that a spreadsheet would run as a formula gets a leading apostrophe. */
-export function csvCell(v: string | number | null | undefined): string {
-  let s = v === null || v === undefined ? '' : String(v)
-  if (typeof v === 'string' && /^\s*[=+\-@]/.test(s)) s = `'${s}`
-  return /[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
-}
-export const csv = (rows: (string | number | null | undefined)[][]) => rows.map((r) => `${r.map(csvCell).join(',')}\r\n`).join('')

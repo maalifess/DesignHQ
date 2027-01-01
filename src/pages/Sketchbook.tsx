@@ -2,6 +2,7 @@ import { Camera, Copy, Download, FolderInput, Heart, Pencil, PencilRuler, Plus, 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { createRow, trashRow, updateRow, useProjectMap, useRow, useRows } from '@/lib/db'
+import { downloadPng } from '@/lib/download'
 import { ago, plural } from '@/lib/format'
 import { copyFile, loadBitmap, privateUrl, removeFiles, uploadImage } from '@/lib/images'
 import { useGlide, useStagger } from '@/lib/motion'
@@ -10,7 +11,7 @@ import { toast } from '@/lib/toast'
 import type { Sketch, SketchFull } from '@/lib/types'
 import { Button, cx, Dialog, EmptyState, ErrorState, Field, Filters, LinkButton, Menu, PageHeader, ProjectSelect, SearchInput, Select, Skeleton, StudioImage } from '@/ui'
 import { docImages, readDoc, swapPaths } from './sketch/model'
-import { download, flatten, loadFont, loadPictures, makeCanvas, toPng } from './sketch/render'
+import { flatten, loadFont, loadPictures, makeCanvas, toPng } from './sketch/render'
 import { inflight } from './sketch/saver'
 
 const columnsFor = (w: number) => (w < 520 ? 2 : w < 820 ? 3 : w < 1100 ? 4 : 5)
@@ -33,13 +34,13 @@ async function downloadSketch(row: SketchFull): Promise<void> {
     if (doc) {
       await loadFont()
       if (!(await loadPictures(doc))) throw new Error('A picture in this sketch could not be loaded. Check your connection and try again.')
-      download(await toPng(flatten(doc, { scale: 2 })), row.title)
+      downloadPng(await toPng(flatten(doc, { scale: 2 })), row.title)
     } else {
       const url = row.image_path && await privateUrl(row.image_path)
       if (!url) throw new Error('This sketch has no picture to download yet.')
       const img = await loadBitmap(url), c = makeCanvas(img.naturalWidth, img.naturalHeight)
       c.drawImage(img, 0, 0)
-      download(await toPng(c.canvas), row.title)
+      downloadPng(await toPng(c.canvas), row.title)
     }
     toast.ok('Sketch downloaded')
   } catch (e) { toast.error(e instanceof Error ? e.message : 'The sketch could not be downloaded.') }

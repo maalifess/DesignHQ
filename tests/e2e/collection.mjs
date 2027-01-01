@@ -66,6 +66,10 @@ export default async function run(open, saveTo) {
     // Plan: a task and a date
     await button('Plan').click()
     await page.getByLabel('New task', { exact: true }).fill('Press the seams'); await button('Add task').click()
+    // Its status changes, but not its place in this list.
+    await menu('Options for Press the seams', 'Edit task'); await page.getByRole('dialog').getByLabel('Status').selectOption('doing')
+    const [edit] = await Promise.all([page.waitForRequest((r) => r.method() === 'PATCH' && r.url().includes('/tasks')), button('Save task').click()])
+    assert.equal(edit.postDataJSON().status, 'doing'); assert.ok(!('position' in edit.postDataJSON())); await page.getByRole('dialog').waitFor({ state: 'detached' })
     await page.getByLabel('Press the seams', { exact: true }).click(); await page.getByText('Done (1)').waitFor()
     await button('Add date').click(); d = page.getByRole('dialog'); await d.getByLabel('What is it?').fill('Fitting'); await d.getByLabel('Day').fill('2030-01-05'); await d.getByRole('button', { name: 'Add date' }).click(); await d.waitFor({ state: 'detached' })
     await page.getByText('Deadline, Sat, 5 Jan 2030').or(page.getByText('Deadline, Sat 5 Jan 2030')).waitFor()

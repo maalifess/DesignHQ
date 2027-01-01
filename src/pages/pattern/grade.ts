@@ -1,4 +1,5 @@
 // Size chart maths, numbering and text clean-up. No '@' imports here so the unit tests can load it directly.
+import { csvCell } from '../../lib/csv'
 import { CM_PER_IN, num } from '../../lib/format'
 import type { PatternPiece, SizeChart } from '../../lib/types'
 
@@ -84,10 +85,9 @@ export function withTemplate(chart: SizeChart | null, name: string, unit: Unit):
   return { ...chart, rows: [...chart.rows, ...convertChart(fresh, chart.unit).rows.filter((r) => !have.has(r.name.toLowerCase()))] }
 }
 
-const csvText = (s: string) => { const safe = /^[\s]*[=+\-@]|^[\t\r]/.test(s) ? `'${s}` : s; return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe }
 export function chartCsv(c: SizeChart): string {
-  const lines = [[`Measurement (${c.unit})`, 'Step', ...c.sizes.map((s) => (s === c.base ? `${s} (base)` : s))].map(csvText)]
-  grade(c).forEach((values, i) => lines.push([csvText(c.rows[i].name || `Row ${i + 1}`), num(finite(c.rows[i].step), 3), ...values.map((v) => num(v, 3))]))
+  const lines = [[`Measurement (${c.unit})`, 'Step', ...c.sizes.map((s) => (s === c.base ? `${s} (base)` : s))].map(csvCell)]
+  grade(c).forEach((values, i) => lines.push([csvCell(c.rows[i].name || `Row ${i + 1}`), num(finite(c.rows[i].step), 3), ...values.map((v) => num(v, 3))]))
   return lines.map((l) => l.join(',')).join('\r\n')
 }
 

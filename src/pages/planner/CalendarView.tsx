@@ -5,6 +5,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '@/lib/auth'
 import { isFinished } from '@/lib/constants'
 import { updateRow, useProjectMap, useRows } from '@/lib/db'
+import { download } from '@/lib/download'
 import { dueLabel, formatDay, formatTime, fromDay, plural, today } from '@/lib/format'
 import { fadeAway, Pill, useGlide, useStagger } from '@/lib/motion'
 import { useNewParam } from '@/lib/nav'
@@ -12,7 +13,7 @@ import { toast } from '@/lib/toast'
 import type { Project, StudioEvent, Task } from '@/lib/types'
 import { Button, cx, Dialog, EmptyState, ErrorState, IconButton, Segmented, Skeleton } from '@/ui'
 import { buildIcs, groupBy, isDay, monthGrid, shiftDay, shiftMonth, startOfWeek } from './calendar'
-import { DoneButton, download, dropAnimation, EventDialog, Held, KIND, LIST, moveTask, slideAway, Struck, TaskDialog, useHold, useMedia, useSlide, type EventDraft, type ItemType, type TaskDraft } from './shared'
+import { DoneButton, dropAnimation, EventDialog, Held, KIND, LIST, moveTask, slideAway, Struck, TaskDialog, useHold, useMedia, useSlide, type EventDraft, type ItemType, type TaskDraft } from './shared'
 import { ProjectTag } from './TaskBoard'
 
 type Source = { table: 'deadlines'; row: StudioEvent } | { table: 'tasks'; row: Task } | { table: 'projects'; row: Project }
@@ -145,7 +146,7 @@ export function CalendarView() {
   const exportIcs = () => {
     const ahead = items.filter((i) => i.day >= today() && !i.done)
     if (!ahead.length) return toast.info('There is nothing coming up to export')
-    download('studio-dates.ics', buildIcs(ahead.map((i) => ({ id: `${i.table}-${i.row.id}`, day: i.day, time: i.time, category: KIND[i.type].label, title: i.type === 'collection' ? `${i.title} due` : i.title, detail: [i.table === 'deadlines' ? i.row.detail : i.table === 'tasks' ? i.row.notes : '', i.table !== 'projects' && i.project ? `Collection: ${i.project.title}` : ''].filter(Boolean).join('\n') }))), 'text/calendar;charset=utf-8')
+    download(new Blob([buildIcs(ahead.map((i) => ({ id: `${i.table}-${i.row.id}`, day: i.day, time: i.time, category: KIND[i.type].label, title: i.type === 'collection' ? `${i.title} due` : i.title, detail: [i.table === 'deadlines' ? i.row.detail : i.table === 'tasks' ? i.row.notes : '', i.table !== 'projects' && i.project ? `Collection: ${i.project.title}` : ''].filter(Boolean).join('\n') })))], { type: 'text/calendar;charset=utf-8' }), 'studio-dates.ics')
     toast.ok(`Exported ${plural(ahead.length, 'date')}`)
   }
 

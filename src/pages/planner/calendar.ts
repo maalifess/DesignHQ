@@ -59,15 +59,6 @@ export function groupBy<T>(list: T[], key: (item: T) => string): Map<string, T[]
   return map
 }
 
-// ── Spreadsheet export ──
-/** Text that a spreadsheet would run as a formula is prefixed with an apostrophe. */
-export function csvCell(value: string | number): string {
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : ''
-  const safe = /^\s*[=+\-@]/.test(value) || /^[\t\r]/.test(value) ? `'${value}` : value
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-}
-export const buildCsv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
-
 // ── Calendar file (RFC 5545) ──
 export interface IcsItem { id: string; title: string; day: string; time?: string | null; detail?: string; category?: string }
 export const escapeIcs = (s: string) => s.replaceAll('\\', '\\\\').replaceAll(';', '\\;').replaceAll(',', '\\,').replace(/\r\n|\r|\n/g, '\\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '') // oxlint-disable-line no-control-regex

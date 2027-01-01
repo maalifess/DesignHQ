@@ -2,6 +2,7 @@ import { Download, FolderOpen } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { makeBackup, planProfile, planRestore, readBackup, restoreBackup, TABLE_NAMES, type Backup, type Plan, type ProfilePlan, type RestoreReport } from '@/lib/backup'
 import { useAuth } from '@/lib/auth'
+import { download } from '@/lib/download'
 import { formatDay, plural, toDay, today } from '@/lib/format'
 import { explain } from '@/lib/supabase'
 import { toast } from '@/lib/toast'
@@ -21,9 +22,7 @@ function Save() {
     setWork([0, 0]); setNote(null)
     try {
       const b = await makeBackup(pictures, (d, t) => setWork([d, t]))
-      const url = URL.createObjectURL(b.blob), a = document.createElement('a')
-      a.href = url; a.download = `atelier-${today()}.json`; document.body.append(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      download(b.blob, `atelier-${today()}.json`)
       localStorage.setItem(LAST, today()); setLast(today())
       setNote(`Saved ${plural(b.rows, 'item')}${pictures ? ` and ${plural(b.pictures, 'file')}` : ' without pictures'} (${size(b.blob.size)}).${b.missing ? ` ${plural(b.missing, 'file')} could not be found and ${b.missing === 1 ? 'is' : 'are'} not in the backup.` : ''}`)
       toast.ok('Backup downloaded')

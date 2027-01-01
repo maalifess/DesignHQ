@@ -1,6 +1,6 @@
 process.env.TZ = 'America/New_York' // a zone with clock changes, so the local-time cases mean something
 import { describe, expect, it } from 'vitest'
-import { buildCsv, buildIcs, csvCell, dueGroup, escapeIcs, foldIcs, isDay, monthGrid, repeatWeekly, shiftDay, shiftMonth, splitByDay, startOfWeek } from '../src/pages/planner/calendar'
+import { buildIcs, dueGroup, escapeIcs, foldIcs, isDay, monthGrid, repeatWeekly, shiftDay, shiftMonth, splitByDay, startOfWeek } from '../src/pages/planner/calendar'
 
 const at = (...a: [number, number, number, number?, number?]) => new Date(...(a as [number, number, number])).getTime()
 const H = 3_600_000
@@ -66,16 +66,6 @@ describe('splitting time at midnight', () => {
   it('gives nothing for empty, reversed or invalid spans', () => {
     const t = at(2027, 0, 5, 9)
     expect(splitByDay(t, t)).toEqual([]); expect(splitByDay(t, t - 1)).toEqual([]); expect(splitByDay(NaN, t)).toEqual([])
-  })
-})
-
-describe('csv', () => {
-  it('quotes and disarms formulas', () => {
-    expect(csvCell('a, "b"\nc')).toBe('"a, ""b""\nc"')
-    for (const s of ['=1+1', '+1', '-1', '@x']) expect(csvCell(s)).toBe(`'${s}`)
-    expect(csvCell('=HYPERLINK("x","y")')).toBe(`"'=HYPERLINK(""x"",""y"")"`)
-    expect(csvCell(-3)).toBe('-3'); expect(csvCell(NaN)).toBe('')
-    expect(buildCsv([['a', 1], ['b', 2]])).toBe('a,1\r\nb,2\r\n')
   })
 })
 

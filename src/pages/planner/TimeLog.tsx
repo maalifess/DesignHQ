@@ -2,7 +2,9 @@ import { ChevronLeft, ChevronRight, Clock, Download, Pencil, Play, Plus, Square,
 import { useMemo, useState } from 'react'
 import { clock, useNow, useTimer } from '@/app/Timer'
 import { useProfile } from '@/lib/auth'
+import { csv } from '@/lib/csv'
 import { createRow, destroyRow, updateRow, useProjectMap, useRows } from '@/lib/db'
+import { downloadCsv } from '@/lib/download'
 import { duration, formatDay, plural, toDay, today } from '@/lib/format'
 import { fadeAway, useCount, useGlide, useStagger } from '@/lib/motion'
 import { useNewParam } from '@/lib/nav'
@@ -10,8 +12,8 @@ import { toast } from '@/lib/toast'
 import type { Project, TimeEntry } from '@/lib/types'
 import { Button, confirm, cx, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Menu, Panel, ProjectSelect, Skeleton } from '@/ui'
 import { Rolling } from '../tools/parts'
-import { buildCsv, groupBy, shiftDay, splitByDay, startOfWeek } from './calendar'
-import { download, LIST, projectColour, useSlide } from './shared'
+import { groupBy, shiftDay, splitByDay, startOfWeek } from './calendar'
+import { LIST, projectColour, useSlide } from './shared'
 import { ProjectTag } from './TaskBoard'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -102,7 +104,7 @@ export function TimeLog() {
     const done = list.filter((e) => e.ended_at).sort((a, b) => a.started_at.localeCompare(b.started_at))
     if (!done.length) return toast.info('There are no finished entries to export')
     const stamp = (iso: string) => toField(new Date(iso)).replace('T', ' ')
-    download(name, '\ufeff' + buildCsv([['Started', 'Ended', 'Minutes', 'Hours', 'Collection', 'Note'], ...done.map((e) => { const min = (Date.parse(e.ended_at!) - Date.parse(e.started_at)) / 60_000; return [stamp(e.started_at), stamp(e.ended_at!), Math.round(min), Number((min / 60).toFixed(2)), projects.get(e.project_id ?? '')?.title ?? '', e.note] })]), 'text/csv;charset=utf-8')
+    downloadCsv(csv([['Started', 'Ended', 'Minutes', 'Hours', 'Collection', 'Note'], ...done.map((e) => { const min = (Date.parse(e.ended_at!) - Date.parse(e.started_at)) / 60_000; return [stamp(e.started_at), stamp(e.ended_at!), Math.round(min), Number((min / 60).toFixed(2)), projects.get(e.project_id ?? '')?.title ?? '', e.note] })]), name)
     toast.ok(`Exported ${plural(done.length, 'entry', 'entries')}`)
   }
   const remove = async (e: TimeEntry) => {

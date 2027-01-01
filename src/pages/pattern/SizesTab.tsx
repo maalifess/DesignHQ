@@ -1,6 +1,7 @@
 import { Download, Plus, Ruler, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useProfile } from '@/lib/auth'
+import { downloadCsv } from '@/lib/download'
 import { slugify } from '@/lib/format'
 import { Pill } from '@/lib/motion'
 import { toast } from '@/lib/toast'
@@ -11,11 +12,6 @@ import { addSize, baseIndex, chartCsv, convertChart, grade, rebase, removeSize, 
 import { NumberBox } from './parts'
 import type { Autosave } from './useAutosave'
 
-export function saveText(text: string, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a')
-  a.href = url; a.download = name; a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
 const cell = (n: number, unit: SizeChart['unit']) => (unit === 'in' ? fraction(n) : editable(n, 'cm'))
 
 export function SizesTab({ auto }: { auto: Autosave<'patterns'> }) {
@@ -38,8 +34,7 @@ export function SizesTab({ auto }: { auto: Autosave<'patterns'> }) {
     toast.ok(`Removed ${gone.name ? `"${gone.name}"` : 'the row'}`, { label: 'Undo', run: () => change((c) => ({ ...c, rows: [...c.rows.slice(0, i), convertChart({ ...c, unit, rows: [gone] }, c.unit).rows[0], ...c.rows.slice(i)] })) })
   }
   const removeChart = () => { const old = chart; edit({ size_chart: null }); toast.ok('Size chart removed', { label: 'Undo', run: () => start(old) }) }
-  // The byte order mark makes Excel read accents correctly.
-  const exportCsv = () => { saveText(`\ufeff${chartCsv(chart)}`, `${slugify(p.title) || 'pattern'}-size-chart.csv`, 'text/csv;charset=utf-8'); toast.ok('Size chart exported') }
+  const exportCsv = () => { downloadCsv(chartCsv(chart), `${slugify(p.title) || 'pattern'}-size-chart.csv`); toast.ok('Size chart exported') }
 
   return (
     <div>

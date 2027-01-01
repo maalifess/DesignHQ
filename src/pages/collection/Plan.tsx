@@ -8,6 +8,7 @@ import { useCount } from '@/lib/motion'
 import { toast } from '@/lib/toast'
 import type { EventKind, Project, StudioEvent, Task } from '@/lib/types'
 import { Button, Chip, confirm, cx, Dialog, DueChip, ErrorState, Field, IconButton, Input, Menu, Panel, Select, Skeleton, Textarea } from '@/ui'
+import { TaskDialog } from '@/pages/planner/shared'
 import { GlideList, letLeave, Struck, useHold } from './moving'
 import { byPosition, ofProject } from './shared'
 
@@ -50,33 +51,8 @@ function Tasks({ project }: { project: Project }) {
         {open.length ? <GlideList className="divide-y divide-line">{open.map(row)}</GlideList> : <p className="fade-in py-3 text-ink-2">{done.length ? 'Everything is done.' : 'Nothing to do yet. Add the first task above.'}</p>}
         {done.length > 0 && <details className="group mt-3 border-t border-line pt-2"><summary className="min-h-10 rounded-md py-2 font-semibold text-ink-2 transition-colors duration-200 hover:text-ink">Done (<span key={done.length} className="pop-in inline-block tabular-nums">{done.length}</span>)</summary><div className="group-open:[animation:enter_0.32s_var(--ease-out)]"><GlideList className="divide-y divide-line">{done.map(row)}</GlideList></div></details>}
       </>)}
-      {editing && <TaskDialog task={editing} onClose={() => setEditing(null)} />}
+      {editing && <TaskDialog short task={editing} onClose={() => setEditing(null)} />}
     </Panel>
-  )
-}
-
-function TaskDialog({ task, onClose }: { task: Task; onClose: () => void }) {
-  const [v, setV] = useState({ title: task.title, due_on: task.due_on ?? '', priority: task.priority, status: task.status, notes: task.notes ?? '' })
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
-  const save = async () => {
-    if (!v.title.trim()) { setError('Give the task a name.'); return }
-    setBusy(true)
-    const row = await updateRow('tasks', task.id, { ...v, title: v.title.trim(), due_on: v.due_on || null, completed_at: v.status === 'done' ? (task.completed_at ?? new Date().toISOString()) : null })
-    setBusy(false)
-    if (row) { toast.ok('Task saved'); onClose() }
-  }
-  return (
-    <Dialog open onClose={onClose} title="Edit task" size="sm" onSubmit={() => void save()} footer={<><Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>Save task</Button></>}>
-      <div className="space-y-4">
-        <Field label="Task" error={error}><Input value={v.title} onChange={(e) => { setV({ ...v, title: e.target.value }); setError(null) }} /></Field>
-        <Field label="Due" optional><Input type="date" value={v.due_on} onChange={(e) => setV({ ...v, due_on: e.target.value })} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Status"><Select value={v.status} onChange={(e) => setV({ ...v, status: e.target.value as Task['status'] })}><option value="todo">To do</option><option value="doing">Doing</option><option value="done">Done</option></Select></Field>
-          <Field label="Priority"><Select value={v.priority} onChange={(e) => setV({ ...v, priority: e.target.value as Task['priority'] })}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></Select></Field>
-        </div>
-        <Field label="Notes" optional><Textarea value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} /></Field>
-      </div>
-    </Dialog>
   )
 }
 

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { upgradeLegacyImages } from '@/lib/legacy'
 import { queryClient, restoreRow, trashRow, useLooks, useRow } from '@/lib/db'
+import { downloadPng } from '@/lib/download'
 import { fadeAway, Pill } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
@@ -11,7 +12,7 @@ import { Button, cx, EmptyState, ErrorState, IconButton, LinkButton, Menu, Segme
 import { Engine, isShape, isStroke } from './engine'
 import { docFromPicture, newDoc, PAPERS, readDoc, type Doc, type ToolId } from './model'
 import { BrushPanel, DetailsPanel, ExportDialog, KeysDialog, LayersPanel, MeasureDialog, SizeSlider, StartDialog, TextDialog, useEngine } from './panels'
-import { download, flatten, loadPicture, loadPictures, pictureSize, toPng } from './render'
+import { flatten, loadPicture, loadPictures, pictureSize, toPng } from './render'
 import { inflight, Saver, type Details, type SaveStatus, unsaved } from './saver'
 
 export default function SketchEditor() {
@@ -175,7 +176,7 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
   const exportPng = async (o: { background: boolean; guide: boolean }) => {
     try {
       if (!(await loadPictures(engine.doc))) throw new Error('A picture in this sketch could not be loaded. Check your connection and try again.')
-      download(await toPng(flatten(engine.doc, { scale: 2, ...o })), name)
+      downloadPng(await toPng(flatten(engine.doc, { scale: 2, ...o })), name)
       setDialog(null); toast.ok('Sketch downloaded')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'The sketch could not be downloaded.') }
   }

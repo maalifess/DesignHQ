@@ -1,4 +1,5 @@
 // Drawing a board to a picture file, and opening stored pictures for their colours.
+import { download } from '@/lib/download'
 import { loadBitmap, privateUrl, thumbPath } from '@/lib/images'
 import { slugify } from '@/lib/format'
 import type { BoardItem } from '@/lib/types'
@@ -57,7 +58,6 @@ export async function exportBoard(items: BoardItem[], title: string): Promise<nu
   for (const i of byOrder(items)) drawItem(c, i, i.path ? pics.get(i.path) : null)
   const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/png'))
   if (!blob) throw new Error('This board could not be turned into a picture.')
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${slugify(title) || 'mood-board'}.png`
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000)
+  download(blob, `${slugify(title) || 'mood-board'}.png`)
   return paths.filter((p) => !pics.get(p)).length
 }

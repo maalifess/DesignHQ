@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buttonSpacing, circleSkirt, convertLength, fabricLay, fraction, garmentPrice, gathers, GSM_PER_OZ, lineCents, parseAmount, pleats, shopLength, toCents, type LayPiece, type Result } from '../src/pages/tools/maths'
-import { csv, csvCell, safeUrl } from '../src/pages/materials/calc'
+import { safeUrl } from '../src/pages/materials/calc'
 
 const value = <T>(r: Result<T>): T => { if (!r.ok) throw new Error(r.error); return r.value }
 const piece = (w: number, h: number, quantity = 1, rotate = false, name = 'Piece'): LayPiece => ({ name, w, h, quantity, rotate })
@@ -136,13 +136,7 @@ describe('buttons', () => {
   it('refuses nonsense', () => { for (const bad of [{ opening: 0 }, { first: 40, last: 40 }, { count: 0 }, { count: 3.5 }, { first: -1 }, { count: 999 }, { first: 30, last: 30 }]) expect(buttonSpacing({ opening: 60, first: 2, last: 8, count: 6, ...bad }).ok).toBe(false) })
 })
 
-describe('materials export and links', () => {
-  it('escapes and guards spreadsheet cells', () => {
-    expect(csvCell('plain')).toBe('plain'); expect(csvCell('a,b')).toBe('"a,b"'); expect(csvCell('6" zip')).toBe('"6"" zip"'); expect(csvCell('two\nlines')).toBe('"two\nlines"')
-    for (const c of ['=', '+', '-', '@']) expect(csvCell(`${c}SUM(A1)`)).toBe(`'${c}SUM(A1)`)
-    expect(csvCell('=HYPERLINK("x","y")')).toBe(`"'=HYPERLINK(""x"",""y"")"`); expect(csvCell('  =1+1')).toBe("'  =1+1"); expect(csvCell(-3)).toBe('-3'); expect(csvCell(null)).toBe('')
-    expect(csv([['a', 1], ['b', 2]])).toBe('a,1\r\nb,2\r\n')
-  })
+describe('materials links', () => {
   it('only allows web links', () => {
     expect(safeUrl('https://shop.example/x')).toBe('https://shop.example/x'); expect(safeUrl('shop.example/x')).toBe('https://shop.example/x')
     for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'ftp://a.b', 'not a link', '', null]) expect(safeUrl(bad)).toBeNull()

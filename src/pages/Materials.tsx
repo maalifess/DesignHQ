@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '@/lib/auth'
 import { MATERIAL_KIND, MATERIAL_STATUS } from '@/lib/constants'
+import { csv } from '@/lib/csv'
 import { createRow, trashRow, updateRow, useProjectMap, useRows } from '@/lib/db'
+import { downloadCsv } from '@/lib/download'
 import { money, slugify, today } from '@/lib/format'
 import { copyFile, removeFiles } from '@/lib/images'
 import { useGlide, useStagger } from '@/lib/motion'
@@ -13,7 +15,7 @@ import type { Material, MaterialKind, MaterialStatus } from '@/lib/types'
 import { Button, cx, EmptyState, ErrorState, Filters, PageHeader, SearchInput, Segmented, Select, Skeleton } from '@/ui'
 import { letLeave, SETTLED } from './collection/moving'
 import { Budget } from './materials/Budget'
-import { csv, lineTotal, totals } from './materials/calc'
+import { lineTotal, totals } from './materials/calc'
 import { MaterialDialog } from './materials/MaterialDialog'
 import { MaterialRow } from './materials/Row'
 import { Shopping } from './materials/Shopping'
@@ -66,9 +68,7 @@ export default function Materials() {
   const exportCsv = () => {
     const lines = shown.map((m) => [m.name, MATERIAL_KIND[m.kind], MATERIAL_STATUS[m.status], Number(m.quantity), m.unit, Number(m.unit_cost), lineTotal(m) / 100, currency, m.supplier, m.url, m.colour, projects.get(m.project_id ?? '')?.title, m.notes])
     const text = csv([['Name', 'Kind', 'Status', 'Quantity', 'Unit', 'Price each', 'Total', 'Currency', 'Supplier', 'Link', 'Colour', 'Collection', 'Notes'], ...lines])
-    const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: `materials-${project ? `${slugify(project.title) || 'collection'}-` : ''}${today()}.csv` })
-    a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    downloadCsv(text, `materials-${project ? `${slugify(project.title) || 'collection'}-` : ''}${today()}.csv`)
     toast.ok('List exported')
   }
   const shop = (on: boolean) => { if (on) setParams({ shop: '1' }); else setParams({}, { replace: true }) }

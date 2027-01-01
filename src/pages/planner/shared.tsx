@@ -28,12 +28,6 @@ export const KIND: Record<ItemType, { label: string; many: string; icon: Icon; c
 export function useMedia(query: string) {
   return useSyncExternalStore((cb) => { const m = matchMedia(query); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb) }, () => matchMedia(query).matches)
 }
-export function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: name })
-  document.body.append(a); a.click(); a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
 export const LIST = 'divide-y divide-line rounded-2xl border border-line bg-surface shadow-soft *:bg-surface *:first:rounded-t-[15px] *:last:rounded-b-[15px]'
 export const projectColour = (p: Project | undefined) => p?.palette?.find((s) => /^#[0-9a-f]{3,8}$/i.test(s.hex))?.hex ?? null
 
@@ -117,7 +111,8 @@ export function DoneButton({ done, title, onClick, className }: { done: boolean;
 }
 
 export type TaskDraft = Task | { status?: TaskStatus; due_on?: string | null; project_id?: string | null; priority?: Task['priority'] }
-export function TaskDialog({ task, onClose }: { task: TaskDraft; onClose: () => void }) {
+/** The one place a task is added or changed. `short` is how it looks on a collection's own page, where the collection is known and the menu beside the task deletes it. */
+export function TaskDialog({ task, short = false, onClose }: { task: TaskDraft; short?: boolean; onClose: () => void }) {
   const { rows } = useRows('tasks')
   const old = 'id' in task ? task : null
   const [title, setTitle] = useState(old?.title ?? ''), [notes, setNotes] = useState(old?.notes ?? ''), [due, setDue] = useState(task.due_on ?? '')
@@ -128,24 +123,27 @@ export function TaskDialog({ task, onClose }: { task: TaskDraft; onClose: () => 
     if (!title.trim()) return setError('Give the task a name.')
     setBusy(true)
     const values = { title: title.trim(), notes: notes.trim(), due_on: due || null, priority, project_id: project }
+    const { position, ...moved } = statusPatch(rows, old ?? { id: '', status }, status)
+    // The list on a collection's page is in order of place too, so a task keeps its place there.
     const row = old
-      ? await updateRow('tasks', old.id, { ...values, ...(status !== old.status && statusPatch(rows, old, status)) })
-      : await createRow('tasks', { ...values, ...statusPatch(rows, { id: '', status }, status) })
+      ? await updateRow('tasks', old.id, { ...values, ...(status !== old.status && { ...moved, ...(!short && { position }) }) })
+      : await createRow('tasks', { ...values, ...moved, position })
     setBusy(false)
     if (row) { toast.ok(old ? 'Task saved' : 'Task added'); onClose() }
   }
+  const fields = {
+    title: <Field label={short ? 'Task' : 'What needs doing?'} error={error} className={short ? undefined : 'sm:col-span-2'}><Input autoFocus={!old} value={title} maxLength={300} onChange={(e) => { setTitle(e.target.value); setError(null) }} placeholder={short ? undefined : 'Cut the lining'} /></Field>,
+    notes: <Field label="Notes" optional className={short ? undefined : 'sm:col-span-2'}><Textarea rows={short ? 4 : 3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>,
+    due: <Field label="Due" optional><Input type="date" max="9999-12-31" value={due} onChange={(e) => setDue(e.target.value)} /></Field>,
+    priority: <Field label="Priority"><Select value={priority} onChange={(e) => setPriority(e.target.value as Task['priority'])}>{(short ? (['low', 'normal', 'high'] as const) : (['high', 'normal', 'low'] as const)).map((p) => <option key={p} value={p}>{PRIORITY[p]}</option>)}</Select></Field>,
+    status: <Field label="Status"><Select value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>{STATUSES.map((s) => <option key={s} value={s}>{TASK_STATUS[s]}</option>)}</Select></Field>,
+  }
   return (
-    <Dialog open onClose={onClose} title={old ? 'Edit task' : 'New task'} onSubmit={() => void save()} footer={<>
-      {old && <Button variant="ghost" icon={Trash2} className="mr-auto text-bad!" disabled={busy} onClick={() => { onClose(); void trashRow('tasks', old.id, old.title) }}>Delete</Button>}
+    <Dialog open onClose={onClose} title={old ? 'Edit task' : 'New task'} size={short ? 'sm' : undefined} onSubmit={() => void save()} footer={<>
+      {old && !short && <Button variant="ghost" icon={Trash2} className="mr-auto text-bad!" disabled={busy} onClick={() => { onClose(); void trashRow('tasks', old.id, old.title) }}>Delete</Button>}
       <Button onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" busy={busy}>{old ? 'Save task' : 'Add task'}</Button></>}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="What needs doing?" error={error} className="sm:col-span-2"><Input autoFocus={!old} value={title} maxLength={300} onChange={(e) => { setTitle(e.target.value); setError(null) }} placeholder="Cut the lining" /></Field>
-        <Field label="Notes" optional className="sm:col-span-2"><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <Field label="Due" optional><Input type="date" max="9999-12-31" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
-        <Field label="Priority"><Select value={priority} onChange={(e) => setPriority(e.target.value as Task['priority'])}>{(['high', 'normal', 'low'] as const).map((p) => <option key={p} value={p}>{PRIORITY[p]}</option>)}</Select></Field>
-        <Field label="Collection" optional><ProjectSelect value={project} onChange={setProject} /></Field>
-        <Field label="Status"><Select value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>{STATUSES.map((s) => <option key={s} value={s}>{TASK_STATUS[s]}</option>)}</Select></Field>
-      </div>
+      {short ? <div className="space-y-4">{fields.title}{fields.due}<div className="grid grid-cols-2 gap-3">{fields.status}{fields.priority}</div>{fields.notes}</div>
+        : <div className="grid gap-4 sm:grid-cols-2">{fields.title}{fields.notes}{fields.due}{fields.priority}<Field label="Collection" optional><ProjectSelect value={project} onChange={setProject} /></Field>{fields.status}</div>}
     </Dialog>
   )
 }
