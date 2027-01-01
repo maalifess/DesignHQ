@@ -28,8 +28,9 @@ export async function open({ width = 1360, height = 860, theme = 'light', signIn
   return { browser, context, page, problems, overflow, go: (p) => page.goto(app + p), close: () => browser.close() }
 }
 
-/** A studio of its own: for tests about signing up, or that empty the trash. */
-export async function ownStudio(port, { empty = true } = {}) {
+/** A studio of its own: for tests about signing up, or that empty the trash. Its port moves along with E2E_PORT, so two runs never meet. */
+export async function ownStudio(usual, { empty = true } = {}) {
+  const port = usual + Number(process.env.E2E_PORT ?? 5196) - 5196
   const server = spawn(process.execPath, [fileURLToPath(new URL('../../scripts/local/dev.mjs', import.meta.url)), ...(empty ? ['--empty'] : [])], { env: { ...process.env, APP_PORT: String(port), BACKEND_PORT: String(port + 49200) }, stdio: ['ignore', 'pipe', 'inherit'] })
   await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Local studio') && ok()); server.on('exit', () => no(new Error('local app did not start'))) })
   return { app: `http://127.0.0.1:${port}`, backend: `http://127.0.0.1:${port + 49200}`, stop: () => server.kill() }

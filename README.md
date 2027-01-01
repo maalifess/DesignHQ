@@ -83,3 +83,5 @@ npm run lint
 npm test             # maths, dates, and the real migrations and access rules on an in-memory Postgres
 npm run test:e2e     # every page in a real browser against the local studio
 ```
+
+GitHub runs all of these, and the build, on every push (`.github/workflows/check.yml`).
