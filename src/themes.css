@@ -1,0 +1,129 @@
+/* Colour themes. Each was made from a palette the studio's owner chose, listed on its first line, in a light and a dark version.
+   The default, Atelier, is in index.css. Names and swatches are in lib/theme.ts; tests/themes.test.ts checks that every pairing can be read.
+   They hang on attributes, not on <html>, so a preview in Settings can wear a theme of its own. */
+
+/* Holst: 140917 231029 371B3E 4F2E52 7A5B7E AD97B0 E2D8E4 */
+[data-palette='holst'][data-theme='light'] {
+  --paper: #f3eef4; --surface: #ffffff; --sunk: #e8dfea; --raised: #fffeff;
+  --ink: #231029; --ink-2: #65506a; --line: #dccfe0; --line-strong: #ad97b0;
+  --wine: #4f2e52; --wine-hover: #643d68; --accent: #5f3a63; --blush: #e2d8e4;
+  --chalk: #5b4a8a; --chalk-soft: #e2ddf1; --deep: #371b3e; --sheen: #ad97b0;
+  --shade: 35 16 41; --marks: rgb(35 16 41 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(35 16 41 / 0.42);
+  --glow: rgb(122 91 126 / 0.13); --glow-2: rgb(173 151 176 / 0.12);
+  --velvet: linear-gradient(168deg, #5f3a63 0%, #4f2e52 45%, #371b3e 100%);
+}
+[data-palette='holst'][data-theme='dark'] {
+  --paper: #140917; --surface: #231029; --sunk: #0e0610; --raised: #371b3e;
+  --ink: #f1e9f3; --ink-2: #bfa9c3; --line: #3f2447; --line-strong: #7a5b7e;
+  --wine: #7a5b7e; --wine-hover: #8b6a90; --accent: #d9c4dd; --blush: #4f2e52;
+  --chalk: #b9b0f0; --chalk-soft: #2c2650; --deep: #371b3e; --sheen: #ad97b0;
+  --shade: 0 0 0; --marks: rgb(241 233 243 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(14 6 16 / 0.7);
+  --glow: rgb(122 91 126 / 0.2); --glow-2: rgb(79 46 82 / 0.1);
+  --velvet: linear-gradient(168deg, #4f2e52 0%, #371b3e 45%, #231029 100%);
+}
+
+/* Blush: 9D1242 C74459 FF7C4F FFD08E */
+[data-palette='blush'][data-theme='light'] {
+  --paper: #faf0ef; --surface: #ffffff; --sunk: #f2e2e0; --raised: #ffffff;
+  --ink: #2d0d14; --ink-2: #75505a; --line: #ead3d1; --line-strong: #c49a9c;
+  --wine: #9d1242; --wine-hover: #b8204f; --accent: #9d1242; --blush: #fbdcd8;
+  --chalk: #a34218; --chalk-soft: #ffe4d6; --deep: #7d0c34; --sheen: #ff7c4f;
+  --tape: #ffd08e; --tape-soft: #ffecd0; --tape-ink: #6b4200;
+  --shade: 45 13 20; --marks: rgb(45 13 20 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(45 13 20 / 0.42);
+  --glow: rgb(199 68 89 / 0.13); --glow-2: rgb(255 124 79 / 0.12);
+  --velvet: linear-gradient(168deg, #ac2148 0%, #9d1242 45%, #6d0a2e 100%);
+}
+[data-palette='blush'][data-theme='dark'] {
+  --paper: #1d090b; --surface: #2d1115; --sunk: #140507; --raised: #3d191e;
+  --ink: #fdeceb; --ink-2: #d3aaa9; --line: #4a2226; --line-strong: #835053;
+  --wine: #b82c50; --wine-hover: #c74459; --accent: #ff7c4f; --blush: #531727;
+  --chalk: #f5a9b8; --chalk-soft: #4a2030; --deep: #7d0c34; --sheen: #ff7c4f;
+  --tape: #ffd08e; --tape-soft: #4d3414; --tape-ink: #ffdca8;
+  --shade: 0 0 0; --marks: rgb(253 236 235 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(20 5 7 / 0.7);
+  --glow: rgb(199 68 89 / 0.2); --glow-2: rgb(255 124 79 / 0.1);
+  --velvet: linear-gradient(168deg, #7d1238 0%, #5e0c2b 45%, #3a0718 100%);
+}
+
+/* Ocean Blue: 03045E 0277B6 48CBE4 CBF0F8 */
+[data-palette='ocean'][data-theme='light'] {
+  --paper: #eef7fb; --surface: #ffffff; --sunk: #dcecf4; --raised: #ffffff;
+  --ink: #06143a; --ink-2: #45607d; --line: #c9dfea; --line-strong: #8fb0c6;
+  --wine: #0277b6; --wine-hover: #026ca6; --accent: #015c8f; --blush: #cbf0f8;
+  --chalk: #2b3fae; --chalk-soft: #dfe4fb; --deep: #03045e; --sheen: #48cbe4;
+  --shade: 6 20 58; --marks: rgb(6 20 58 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(6 20 58 / 0.42);
+  --glow: rgb(72 203 228 / 0.13); --glow-2: rgb(2 119 182 / 0.12);
+  --velvet: linear-gradient(168deg, #02569b 0%, #032a78 45%, #03045e 100%);
+}
+[data-palette='ocean'][data-theme='dark'] {
+  --paper: #031322; --surface: #0a2036; --sunk: #020b15; --raised: #12304c;
+  --ink: #e6f6fb; --ink-2: #9cbdd0; --line: #17364f; --line-strong: #44708c;
+  --wine: #0277b6; --wine-hover: #0279ba; --accent: #48cbe4; --blush: #0b3a5c;
+  --chalk: #a9b8ff; --chalk-soft: #1f2c63; --deep: #03045e; --sheen: #48cbe4;
+  --shade: 0 0 0; --marks: rgb(230 246 251 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(2 11 21 / 0.7);
+  --glow: rgb(2 119 182 / 0.2); --glow-2: rgb(72 203 228 / 0.1);
+  --velvet: linear-gradient(168deg, #034078 0%, #03235e 45%, #02033f 100%);
+}
+
+/* Pinheiro: 0B2A24 15574A 2E9E7E B7E7CE */
+[data-palette='pinheiro'][data-theme='light'] {
+  --paper: #eff6f2; --surface: #ffffff; --sunk: #deebe4; --raised: #ffffff;
+  --ink: #0b2a24; --ink-2: #47635b; --line: #cbddd4; --line-strong: #8eafa2;
+  --wine: #15574a; --wine-hover: #1c6d5d; --accent: #15574a; --blush: #b7e7ce;
+  --chalk: #2f5f8f; --chalk-soft: #dbe7f3; --deep: #0b2a24; --sheen: #2e9e7e;
+  --shade: 11 42 36; --marks: rgb(11 42 36 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(11 42 36 / 0.42);
+  --glow: rgb(46 158 126 / 0.13); --glow-2: rgb(183 231 206 / 0.12);
+  --velvet: linear-gradient(168deg, #1c6d5d 0%, #15574a 45%, #0b2a24 100%);
+}
+[data-palette='pinheiro'][data-theme='dark'] {
+  --paper: #06120f; --surface: #0c211c; --sunk: #030a08; --raised: #14362e;
+  --ink: #e9f7f0; --ink-2: #a0c2b4; --line: #1b3f36; --line-strong: #4a7a6b;
+  --wine: #1e7a63; --wine-hover: #218169; --accent: #b7e7ce; --blush: #15574a;
+  --chalk: #a3cbee; --chalk-soft: #1f3448; --deep: #0b2a24; --sheen: #2e9e7e;
+  --shade: 0 0 0; --marks: rgb(233 247 240 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(3 10 8 / 0.7);
+  --glow: rgb(46 158 126 / 0.2); --glow-2: rgb(21 87 74 / 0.1);
+  --velvet: linear-gradient(168deg, #15574a 0%, #0f3f36 45%, #0b2a24 100%);
+}
+
+/* Violet Dusk: 502D55 935073 F6DBC0 F8F4E9 */
+[data-palette='violet-dusk'][data-theme='light'] {
+  --paper: #f8f4e9; --surface: #fffdf8; --sunk: #eee6d9; --raised: #fffefb;
+  --ink: #2e1833; --ink-2: #6d5268; --line: #e2d5cb; --line-strong: #b59aa6;
+  --wine: #502d55; --wine-hover: #673b6d; --accent: #854565; --blush: #f6dbc0;
+  --chalk: #4a5a9a; --chalk-soft: #e0e3f3; --deep: #502d55; --sheen: #935073;
+  --tape: #e9b384; --tape-soft: #fbead6; --tape-ink: #6b431a;
+  --shade: 46 24 51; --marks: rgb(46 24 51 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(46 24 51 / 0.42);
+  --glow: rgb(147 80 115 / 0.13); --glow-2: rgb(246 219 192 / 0.12);
+  --velvet: linear-gradient(168deg, #7a4268 0%, #502d55 45%, #35193b 100%);
+}
+[data-palette='violet-dusk'][data-theme='dark'] {
+  --paper: #170d25; --surface: #261833; --sunk: #0f0819; --raised: #352442;
+  --ink: #f8f4e9; --ink-2: #c9b3c4; --line: #3f2c4b; --line-strong: #77597f;
+  --wine: #935073; --wine-hover: #a65c83; --accent: #f6dbc0; --blush: #502d55;
+  --chalk: #b4bdf5; --chalk-soft: #2c3160; --deep: #502d55; --sheen: #f6dbc0;
+  --tape: #f6dbc0; --tape-soft: #4a3626; --tape-ink: #f6dbc0;
+  --shade: 0 0 0; --marks: rgb(248 244 233 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(15 8 25 / 0.7);
+  --glow: rgb(147 80 115 / 0.2); --glow-2: rgb(80 45 85 / 0.1);
+  --velvet: linear-gradient(168deg, #502d55 0%, #3d2145 45%, #241230 100%);
+}
+
+/* Ember: 161E2F 242F49 384358 FFA586 B51A2B 541A2E */
+[data-palette='ember'][data-theme='light'] {
+  --paper: #eef0f4; --surface: #ffffff; --sunk: #dfe3eb; --raised: #ffffff;
+  --ink: #161e2f; --ink-2: #4f5b73; --line: #ced4df; --line-strong: #98a3b7;
+  --wine: #b51a2b; --wine-hover: #c92a3b; --accent: #a31726; --blush: #ffdfd4;
+  --chalk: #384f86; --chalk-soft: #dde4f3; --deep: #541a2e; --sheen: #ffa586;
+  --tape: #ffa586; --tape-soft: #ffe3d8; --tape-ink: #7a2f14;
+  --shade: 22 30 47; --marks: rgb(22 30 47 / 0.13); --rim: rgb(255 255 255 / 0.9); --veil: rgb(22 30 47 / 0.42);
+  --glow: rgb(255 165 134 / 0.13); --glow-2: rgb(56 67 88 / 0.12);
+  --velvet: linear-gradient(168deg, #384358 0%, #242f49 45%, #161e2f 100%);
+}
+[data-palette='ember'][data-theme='dark'] {
+  --paper: #161e2f; --surface: #242f49; --sunk: #0f1522; --raised: #384358;
+  --ink: #f2f3f7; --ink-2: #b1bacb; --line: #384358; --line-strong: #66738d;
+  --wine: #b51a2b; --wine-hover: #c92a3b; --accent: #ffa586; --blush: #541a2e;
+  --chalk: #a9c4f5; --chalk-soft: #2b3f66; --deep: #541a2e; --sheen: #ffa586;
+  --tape: #ffa586; --tape-soft: #54332b; --tape-ink: #ffc4ae;
+  --shade: 0 0 0; --marks: rgb(242 243 247 / 0.12); --rim: rgb(255 255 255 / 0.06); --veil: rgb(15 21 34 / 0.7);
+  --glow: rgb(181 26 43 / 0.2); --glow-2: rgb(255 165 134 / 0.1);
+  --velvet: linear-gradient(168deg, #541a2e 0%, #3a1a2e 45%, #161e2f 100%);
+}

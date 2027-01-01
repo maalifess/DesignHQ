@@ -33,13 +33,24 @@ export default async function (open) {
     await page.keyboard.press('Escape')
 
     assert.equal(await page.getByRole('button', { name: /theme/i }).count(), 0, 'the theme lives in Settings only')
-    await s.go('/settings?section=preferences')
+    await s.go('/settings?section=appearance')
     const dark = page.getByRole('radio', { name: 'Dark' }).or(page.getByRole('button', { name: 'Dark', exact: true })).first()
     await dark.click()
     await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
     await page.reload(); await dark.waitFor()
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark', 'the choice is remembered')
+    // A colour theme: every one changes the page, it is remembered, and a public page does not wear it.
+    const worn = () => page.evaluate(() => ({ id: document.documentElement.dataset.palette, paper: getComputedStyle(document.body).backgroundColor, bar: document.querySelector('meta[name=theme-color]').content }))
+    const themes = page.getByRole('group', { name: 'Colour theme' }), seen = new Set([(await worn()).paper])
+    for (const [name, pal] of [['Holst', 'holst'], ['Blush', 'blush'], ['Pinheiro', 'pinheiro'], ['Violet Dusk', 'violet-dusk'], ['Ember', 'ember'], ['Ocean Blue', 'ocean']]) {
+      await themes.getByRole('button', { name }).click(); await page.waitForFunction((p) => document.documentElement.dataset.palette === p, pal)
+      assert.equal(await themes.getByRole('button', { name }).getAttribute('aria-pressed'), 'true'); seen.add((await worn()).paper)
+    }
+    assert.equal(seen.size, 7, 'seven different papers')
+    await page.reload(); await themes.waitFor(); assert.deepEqual(await worn(), { id: 'ocean', paper: 'rgb(3, 19, 34)', bar: '#031322' })
+    await s.go('/p/nobody'); await page.getByRole('heading', { name: 'This portfolio isn’t open right now' }).waitFor(); assert.equal((await worn()).id, 'atelier')
+    await s.go('/settings?section=appearance'); await themes.waitFor(); assert.equal((await worn()).id, 'ocean')
 
     await m.page.getByRole('button', { name: 'More' }).last().click()
     await m.page.getByRole('link', { name: 'Calculators' }).last().click()

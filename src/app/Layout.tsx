@@ -15,7 +15,7 @@ import { SearchPalette } from './SearchPalette'
 import { TimerButton } from './Timer'
 
 const Item = ({ n, slim }: { n: NavItem; slim?: boolean }) => (
-  <NavLink to={n.to} end={n.end} title={slim ? n.label : undefined} className={({ isActive }) => cx('group/nav flex min-h-10 items-center gap-3 rounded-lg px-3 font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-white', slim && 'justify-center px-0', isActive ? 'text-[#7a0c26]' : 'text-white/88 hover:bg-white/10 hover:text-white')}>
+  <NavLink to={n.to} end={n.end} title={slim ? n.label : undefined} className={({ isActive }) => cx('group/nav flex min-h-10 items-center gap-3 rounded-lg px-3 font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-white', slim && 'justify-center px-0', isActive ? 'text-deep' : 'text-white/88 hover:bg-white/10 hover:text-white')}>
     <n.icon className="size-4.5 shrink-0 transition-transform duration-300 ease-spring group-hover/nav:scale-112 group-hover/nav:-rotate-6" aria-hidden />{slim ? <span className="sr-only">{n.label}</span> : n.label}
   </NavLink>
 )

@@ -114,7 +114,7 @@ function Palette({ palette }: { palette: Swatch[] }) {
     <ul aria-label="Palette" className={cx('mt-3 flex gap-2 max-sm:edges max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:mt-4 sm:flex-wrap', first)}>
       {palette.map((c, i) => { const now = copied?.i === i ? copied.n : 0; return (
         <li key={i} className="shrink-0"><button type="button" onClick={() => void copy(c, i)} title={`Copy ${c.hex}`} aria-label={`Copy ${c.name} ${c.hex}`} className="group flex min-h-10 items-center gap-2 rounded-lg border border-line bg-surface py-1 pr-2.5 pl-1 text-left shadow-soft transition-[border-color,scale] duration-200 hover:border-line-strong active:scale-97">
-          <span key={now} aria-hidden className={cx('size-8 shrink-0 rounded-md border border-ink/15 transition-[scale] duration-300 ease-spring group-hover:scale-106', now > 0 && 'pop-in')} style={{ background: c.hex }} />
+          <span key={now} aria-hidden className={cx('size-8 shrink-0 rounded-md border border-edge transition-[scale] duration-300 ease-spring group-hover:scale-106', now > 0 && 'pop-in')} style={{ background: c.hex }} />
           <span className="max-w-32 truncate text-sm font-medium">{c.name || c.hex}</span>
           {now ? <Check key={now} className="pop-in size-3.5 text-good" strokeWidth={3} aria-hidden /> : <Copy className="size-3.5 text-ink-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />}
         </button></li>) })}

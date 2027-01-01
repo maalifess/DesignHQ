@@ -28,7 +28,7 @@ async function upright(open) {
     await s.go('/collections'); await main.getByRole('link', { name: /Monsoon/ }).first().click(); await page.waitForURL(/collections\/./)
     const collection = new URL(page.url()).pathname
 
-    for (const p of ['/', '/collections', collection, `${collection}?tab=work`, '/sketchbook', '/boards', '/boards?view=inspiration', '/notes', '/planner', '/planner?tab=calendar', '/patterns', '/fit-book', '/materials', '/tools', '/settings?section=preferences']) {
+    for (const p of ['/', '/collections', collection, `${collection}?tab=work`, '/sketchbook', '/boards', '/boards?view=inspiration', '/notes', '/planner', '/planner?tab=calendar', '/patterns', '/fit-book', '/materials', '/tools', '/settings?section=preferences', '/settings?section=appearance']) {
       await s.go(p); await main.locator('h1, h2').first().waitFor(); await page.waitForLoadState('networkidle')
       assert.deepEqual(await page.evaluate(look), { missed: [], clipped: [] }, p)
       assert.deepEqual(await s.overflow(), [], `sideways scroll on ${p}`)

@@ -3,9 +3,10 @@
 @import '@fontsource/rufina/latin-700.css';
 @import '@fontsource/rufina/latin-ext-700.css';
 @import '@fontsource-variable/hanken-grotesk/index.css';
+@import './themes.css';
 
 /* Materials of the cutting table: marking paper, wine cloth, tailor's chalk, a tape measure. */
-:root {
+:root, [data-theme='light'] {
   --paper: #eceff3; --surface: #ffffff; --sunk: #e1e5eb; --raised: #ffffff;
   --ink: #2a1019; --ink-2: #67525c; --line: #d2d3dc; --line-strong: #a9a7b4;
   --wine: #7a0c26; --wine-hover: #940f2f; --on-wine: #ffffff; --accent: #7a0c26; --blush: #f5dfe5;
@@ -14,9 +15,10 @@
   --rail-hi: #f6f7fa; --rail-lo: #8d92a1; --shade: 42 16 25; --marks: rgb(42 16 25 / 0.13);
   --glow: rgb(122 12 38 / 0.085); --glow-2: rgb(47 95 143 / 0.07); --rim: rgb(255 255 255 / 0.9); --veil: rgb(42 10 20 / 0.42);
   --velvet: linear-gradient(168deg, #8d1433 0%, #740c26 45%, #59071b 100%);
+  --deep: #7a0c26; --sheen: #ff8fa8; --edge: color-mix(in srgb, var(--ink) 18%, transparent);
   color-scheme: light;
 }
-html[data-theme='dark'] {
+[data-theme='dark'] {
   --paper: #190910; --surface: #26111a; --sunk: #12060b; --raised: #331823;
   --ink: #f8ebef; --ink-2: #c8a9b4; --line: #43252f; --line-strong: #75505d;
   --wine: #a51a3c; --wine-hover: #bd2349; --on-wine: #ffffff; --accent: #ff9fb4; --blush: #48172a;
@@ -25,12 +27,13 @@ html[data-theme='dark'] {
   --rail-hi: #b9bdc9; --rail-lo: #555a69; --shade: 0 0 0; --marks: rgb(248 235 239 / 0.12);
   --glow: rgb(165 26 60 / 0.2); --glow-2: rgb(192 80 112 / 0.09); --rim: rgb(255 235 240 / 0.07); --veil: rgb(13 4 7 / 0.66);
   --velvet: linear-gradient(168deg, #5e1026 0%, #470a1b 45%, #300611 100%);
+  --deep: #7a0c26; --sheen: #ff8fa8; --edge: color-mix(in srgb, var(--ink) 42%, transparent);
   color-scheme: dark;
 }
 @theme inline {
   --color-paper: var(--paper); --color-surface: var(--surface); --color-sunk: var(--sunk); --color-raised: var(--raised);
   --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-line: var(--line); --color-line-strong: var(--line-strong);
-  --color-wine: var(--wine); --color-wine-hover: var(--wine-hover); --color-on-wine: var(--on-wine); --color-accent: var(--accent); --color-blush: var(--blush);
+  --color-wine: var(--wine); --color-wine-hover: var(--wine-hover); --color-on-wine: var(--on-wine); --color-accent: var(--accent); --color-blush: var(--blush); --color-deep: var(--deep); --color-edge: var(--edge);
   --color-chalk: var(--chalk); --color-chalk-soft: var(--chalk-soft); --color-tape: var(--tape); --color-tape-soft: var(--tape-soft); --color-tape-ink: var(--tape-ink);
   --color-good: var(--good); --color-good-soft: var(--good-soft); --color-bad: var(--bad); --color-bad-soft: var(--bad-soft);
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
@@ -92,7 +95,7 @@ html[data-theme='dark'] {
   .drape::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0.2), transparent 9% 20%, rgb(255 255 255 / 0.13) 27%, transparent 36% 47%, rgb(0 0 0 / 0.1) 55%, transparent 63% 71%, rgb(255 255 255 / 0.1) 79%, transparent 89%, rgb(0 0 0 / 0.2)), linear-gradient(0deg, rgb(0 0 0 / 0.17), transparent 1.8%, rgb(255 255 255 / 0.1) 2%, transparent 7%), linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent 22%); }
   /* Frosted glass, for things that float over the page. */
   .glass { background: color-mix(in srgb, var(--paper) 74%, transparent); backdrop-filter: blur(18px) saturate(170%); }
-  .btn-wine { background: linear-gradient(180deg, color-mix(in srgb, var(--wine) 86%, #ff8fa8) 0%, var(--wine) 55%, color-mix(in srgb, var(--wine) 88%, #000) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(var(--shade) / 0.25); }
+  .btn-wine { background: linear-gradient(180deg, color-mix(in srgb, var(--wine) 86%, var(--sheen)) 0%, var(--wine) 55%, color-mix(in srgb, var(--wine) 88%, #000) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(var(--shade) / 0.25); }
   .btn-wine:not(:disabled):hover { filter: brightness(1.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), 0 6px 18px -6px color-mix(in srgb, var(--wine) 70%, transparent); }
   /* A slider that is a tape measure with a button for a handle. */
   .tape-range { appearance: none; width: 100%; height: 2.5rem; background: linear-gradient(90deg, var(--tape) var(--at), var(--sunk) var(--at)) center / 100% 1rem no-repeat; border-radius: 3px; cursor: grab; position: relative; }

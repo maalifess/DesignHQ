@@ -87,7 +87,7 @@ function Drawer({ label, children }: { label: string; children: React.ReactNode 
 }
 
 /** Tissue folded inside, showing through the thumb notch. It slides up as the envelope is opened. */
-const TISSUE = 'absolute -top-1.5 h-14 rounded-t-xs border border-tape-ink/25 bg-tape-soft transition-[translate,rotate] duration-350 ease-spring dark:border-tape/30 dark:bg-[#c9a75a]'
+const TISSUE = 'absolute -top-1.5 h-14 rounded-t-xs border border-tape-ink/25 bg-tape-soft transition-[translate,rotate] duration-350 ease-spring dark:border-tape/30 dark:bg-[color-mix(in_srgb,var(--tape)_76%,var(--sunk))]'
 const NOTCH = 'radial-gradient(circle 17px at 50% 0, transparent 97%, #000)'
 function Envelope({ p, project, busy, onDuplicate }: { p: Pattern; project?: string; busy: boolean; onDuplicate: () => void }) {
   const step = STAGE_KEYS.indexOf(p.stage)

@@ -17,7 +17,7 @@ A private studio for fashion designers. Anyone can sign up, and each person gets
 | Materials | Shopping list and budget |
 | Calculators | Circle skirts, pleats, fabric length, pricing, conversions, buttons |
 | Portfolio | Curated pieces with an optional public page at `/p/<name>` |
-| Settings | Profile, theme and other preferences, the welcome questions, account, trash, backup and restore |
+| Settings | Profile, light or dark and seven colour themes, other preferences, the welcome questions, account, trash, backup and restore |
 
 ## Run it
 

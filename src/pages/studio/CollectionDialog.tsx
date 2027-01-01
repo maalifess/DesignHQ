@@ -142,7 +142,7 @@ function CollectionForm({ onClose, project, onSaved }: Omit<Props, 'open'>) {
 const Offer = ({ title, colours, add }: { title: string; colours: Swatch[]; add: (list: Swatch[]) => void }) => (
   <div className="enter mt-3 rounded-xl bg-chalk-soft p-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{title}</p><Button size="sm" variant="ghost" className="min-h-10 text-chalk" onClick={() => add(colours)}>Add {colours.length > 1 ? `all ${colours.length}` : 'it'}</Button></div>
-    <div className="mt-2 flex flex-wrap gap-2">{colours.map((c) => <button key={c.hex} type="button" onClick={() => add([c])} aria-label={`Add ${c.name}, ${c.hex}`} title={`Add ${c.name}`} className="pop-in size-10 rounded-lg border border-ink/15 transition-[scale,rotate] duration-250 ease-spring hover:scale-112 hover:-rotate-6 active:scale-92" style={{ background: c.hex }} />)}</div>
+    <div className="mt-2 flex flex-wrap gap-2">{colours.map((c) => <button key={c.hex} type="button" onClick={() => add([c])} aria-label={`Add ${c.name}, ${c.hex}`} title={`Add ${c.name}`} className="pop-in size-10 rounded-lg border border-edge transition-[scale,rotate] duration-250 ease-spring hover:scale-112 hover:-rotate-6 active:scale-92" style={{ background: c.hex }} />)}</div>
   </div>
 )
 
@@ -152,7 +152,7 @@ function ColourRow({ colour, onChange, onRemove }: { colour: Colour; onChange: (
   const name = colour.name || 'colour'
   return (
     <li className="enter flex min-w-0 items-center gap-2">
-      <span className="relative size-10 shrink-0 rounded-md border border-ink/15 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-chalk" style={{ background: isHex(colour.hex) ? colour.hex : undefined }}><input type="color" value={isHex(colour.hex) ? colour.hex : '#000000'} onChange={(e) => recolour(e.target.value)} aria-label={`Change ${name}`} className="absolute inset-0 size-full cursor-pointer opacity-0" /></span>
+      <span className="relative size-10 shrink-0 rounded-md border border-edge focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-chalk" style={{ background: isHex(colour.hex) ? colour.hex : undefined }}><input type="color" value={isHex(colour.hex) ? colour.hex : '#000000'} onChange={(e) => recolour(e.target.value)} aria-label={`Change ${name}`} className="absolute inset-0 size-full cursor-pointer opacity-0" /></span>
       <input className="control min-w-0 flex-1" maxLength={60} value={colour.name} onChange={(e) => onChange({ name: e.target.value })} aria-label="Colour name" placeholder="Colour name" />
       <IconButton icon={X} label={`Remove ${name}`} onClick={onRemove} />
     </li>

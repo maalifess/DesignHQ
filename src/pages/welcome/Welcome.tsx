@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Monitor, Moon, Plus, Sun, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Room } from '@/app/Room'
 import { useAuth, useProfile } from '@/lib/auth'
 import { CURRENCIES } from '@/lib/constants'
 import { createRow } from '@/lib/db'
@@ -151,7 +152,7 @@ function Question({ step, a, set, again }: { step: Step; a: Answers; set: (p: Pa
           <p className="mt-2 text-sm text-ink-2">Slide the button along the tape. Your home page will show how the week is going.</p></div>
       </div>)
     case 'focus': return <div role="group" aria-label="What to keep an eye on" className="stagger grid gap-3 sm:grid-cols-2">{FOCUS.map((f) => <Pick key={f.id} on={a.focus.includes(f.id)} onClick={() => set({ focus: flip(a.focus, f.id) })} className="flex items-center gap-4 px-4 py-3.5"><span className={cx('flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-250', a.focus.includes(f.id) ? 'bg-wine text-on-wine' : 'bg-sunk text-ink-2')}><f.icon className="size-5" aria-hidden /></span><span className="min-w-0"><span className="block font-semibold">{f.label}</span><span className="block text-sm text-ink-2">{f.note}</span></span></Pick>)}</div>
-    case 'light': return <div role="group" aria-label="Theme" className="stagger grid gap-3 sm:grid-cols-3">{([['light', 'Daylight', 'Bright and clear', Sun], ['dark', 'Lamplight', 'Soft and cosy', Moon], ['system', 'Follow my device', 'It changes when yours does', Monitor]] as const).map(([id, label, hint, I]) => <Pick key={id} on={theme.choice === id} onClick={() => theme.set(id as ThemeChoice)} className="flex items-center gap-4 p-3.5 sm:flex-col sm:items-stretch sm:gap-0"><Room look={id} /><span className="sm:mt-3 sm:block"><span className="flex items-center gap-2 font-semibold"><I className="size-4 text-accent" aria-hidden />{label}</span><span className="block text-sm text-ink-2">{hint}</span></span></Pick>)}</div>
+    case 'light': return <div role="group" aria-label="Theme" className="stagger grid gap-3 sm:grid-cols-3">{([['light', 'Daylight', 'Bright and clear', Sun], ['dark', 'Lamplight', 'Soft and cosy', Moon], ['system', 'Follow my device', 'It changes when yours does', Monitor]] as const).map(([id, label, hint, I]) => <Pick key={id} on={theme.choice === id} onClick={() => theme.set(id as ThemeChoice)} className="flex items-center gap-4 p-3.5 sm:flex-col sm:items-stretch sm:gap-0"><Room palette={theme.palette} look={id} className="h-18 w-28 shrink-0 sm:h-24 sm:w-full" /><span className="sm:mt-3 sm:block"><span className="flex items-center gap-2 font-semibold"><I className="size-4 text-accent" aria-hidden />{label}</span><span className="block text-sm text-ink-2">{hint}</span></span></Pick>)}</div>
     case 'collection': return (
       <div className="stagger max-w-md space-y-5">
         <Field label="Collection name" optional><Input data-first value={a.collection} maxLength={160} placeholder="Monsoon wedding guest" onChange={(e) => set({ collection: e.target.value })} className="min-h-13 text-lg" /></Field>
@@ -162,12 +163,6 @@ function Question({ step, a, set, again }: { step: Step; a: Answers; set: (p: Pa
   }
 }
 const Ruler = ({ every }: { every: number }) => <span aria-hidden className="mt-3 block h-3.5 rounded-xs bg-tape" style={{ backgroundImage: `repeating-linear-gradient(90deg, rgb(42 16 25 / 0.65) 0 1.500px, transparent 1.500px ${every * 1.4}px), repeating-linear-gradient(90deg, rgb(42 16 25 / 0.35) 0 1px, transparent 1px ${every * 0.14}px)`, backgroundSize: '100% 9px, 100% 5px', backgroundRepeat: 'no-repeat' }} />
-/** A tiny studio, by day or by lamp. */
-const Room = ({ look }: { look: 'light' | 'dark' | 'system' }) => {
-  const day = 'linear-gradient(#eceff3, #ffffff)', night = 'linear-gradient(#190910, #331823)'
-  return <span aria-hidden className="relative block h-18 w-28 shrink-0 overflow-hidden rounded-lg border border-line sm:h-24 sm:w-full" style={{ background: look === 'light' ? day : look === 'dark' ? night : `linear-gradient(115deg, #f3f5f8 50%, #26111a 50%)` }}><i className="absolute inset-y-0 left-0 w-[22%] bg-(image:--velvet)" /><i className="absolute top-[22%] right-0 left-[22%] h-0.75 bg-[#a9adba]" />{['#c05070', '#2f5f8f', '#f5c330'].map((h, i) => <i key={h} className="garment absolute top-[24%] h-[46%] w-[15%]" style={{ left: `${30 + i * 21}%`, background: h }} />)}</span>
-}
-
 function Threads({ value, onChange }: { value: Answers['palette']; onChange: (p: Answers['palette']) => void }) {
   const full = value.length >= MAX_THREADS, own = value.filter((c) => !THREADS.some((t) => t.hex === c.hex))
   const [mix, setMix] = useState('#c98b94')

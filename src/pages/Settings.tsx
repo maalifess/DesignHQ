@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Archive, KeyRound, SlidersHorizontal, Trash2, UserRound } from 'lucide-react'
+import { Archive, KeyRound, Palette, SlidersHorizontal, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTrash } from '@/lib/db'
@@ -8,6 +8,7 @@ import { useTitle } from '@/lib/nav'
 import { Pill } from '@/lib/motion'
 import { cx, PageHeader, type Icon } from '@/ui'
 import { Account } from './settings/Account'
+import { Appearance } from './settings/Appearance'
 import { BackupSection } from './settings/BackupSection'
 import { OldWork } from './settings/OldWork'
 import { Preferences } from './settings/Preferences'
@@ -16,6 +17,7 @@ import { TrashSection } from './settings/TrashSection'
 
 const SECTIONS: { id: string; label: string; icon: Icon; show: () => React.ReactNode }[] = [
   { id: 'profile', label: 'Profile', icon: UserRound, show: () => <ProfileForm /> },
+  { id: 'appearance', label: 'Appearance', icon: Palette, show: () => <Appearance /> },
   { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal, show: () => <Preferences /> },
   { id: 'account', label: 'Account', icon: KeyRound, show: () => <Account /> },
   { id: 'trash', label: 'Trash', icon: Trash2, show: () => <TrashSection /> },

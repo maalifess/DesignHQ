@@ -27,7 +27,7 @@ const colOf = (cols: Cols, id: UniqueIdentifier) => STATUSES.find((s) => s === i
 export function ProjectTag({ project }: { project: Project | undefined }) {
   if (!project) return null
   const hex = projectColour(project)
-  return <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs font-medium text-ink-2">{hex && <span aria-hidden className="size-2.5 shrink-0 rounded-xs border border-ink/20" style={{ background: hex }} />}<span className="truncate">{project.title}</span></span>
+  return <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs font-medium text-ink-2">{hex && <span aria-hidden className="size-2.5 shrink-0 rounded-xs border border-edge" style={{ background: hex }} />}<span className="truncate">{project.title}</span></span>
 }
 const Priority = ({ value }: { value: Task['priority'] }) => value === 'normal' ? null
   : <span className={cx('inline-flex items-center gap-1 text-xs font-semibold', value === 'high' ? 'text-bad' : 'text-ink-2')}>{value === 'high' ? <ChevronsUp className="size-3.5" aria-hidden /> : <ChevronsDown className="size-3.5" aria-hidden />}{PRIORITY[value]}</span>

@@ -92,7 +92,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, c
   return (
     <div ref={box} role="group" aria-label={label} className={cx('edges relative isolate flex max-w-full gap-1 overflow-x-auto rounded-lg bg-sunk p-1 shadow-[inset_0_1px_2px_rgb(var(--shade)/0.07)] touch:p-0.5', className)}>
       <Pill on="[aria-pressed=true]" className="-z-1 rounded-md bg-raised shadow-lift" />
-      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors duration-200 max-sm:grow max-sm:justify-center max-sm:gap-1 max-sm:px-2 touch:min-h-10', o.value === value ? 'text-accent' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="tabular-nums opacity-70">{o.count}</span>}</button>)}
+      {options.map((o) => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} className={cx('flex min-h-8.5 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors duration-200 max-sm:grow max-sm:justify-center max-sm:gap-1 max-sm:px-2 touch:min-h-10', o.value === value ? 'text-accent' : 'text-ink-2 hover:text-ink')}>{o.icon && <o.icon className="size-4" aria-hidden />}{o.label}{o.count !== undefined && <span className="font-medium tabular-nums">{o.count}</span>}</button>)}
     </div>
   )
 }
@@ -238,7 +238,7 @@ export const HangerIcon = ({ className, sway }: { className?: string; sway?: num
 
 export function Swatches({ palette, size = 'md', className }: { palette: Swatch[]; size?: 'sm' | 'md'; className?: string }) {
   if (!palette.length) return null
-  return <ul className={cx('flex flex-wrap', size === 'sm' ? 'gap-1' : 'gap-1.5', className)}>{palette.map((c, i) => <li key={i} title={`${c.name} ${c.hex}`} className={cx('rounded-xs border border-ink/15', size === 'sm' ? 'size-4' : 'size-7')} style={{ background: c.hex }}><span className="sr-only">{c.name}</span></li>)}</ul>
+  return <ul className={cx('flex flex-wrap', size === 'sm' ? 'gap-1' : 'gap-1.5', className)}>{palette.map((c, i) => <li key={i} title={`${c.name} ${c.hex}`} className={cx('rounded-xs border border-edge', size === 'sm' ? 'size-4' : 'size-7')} style={{ background: c.hex }}><span className="sr-only">{c.name}</span></li>)}</ul>
 }
 
 // ── Pictures ────────────────────────────────────────────────────────────────

@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useAuth, useProfile } from '@/lib/auth'
 import { useRows } from '@/lib/db'
 import { useHangIn } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { explain, supabase } from '@/lib/supabase'
+import { wearDefault } from '@/lib/theme'
 import { ErrorState, HangerIcon, LinkButton, Spinner } from '@/ui'
 import { PortfolioView, type PublicData } from './portfolio/PortfolioView'
 
 export default function PublicPortfolio() {
   const [params] = useSearchParams()
   const { status } = useAuth()
+  useLayoutEffect(wearDefault, [])
   if (params.get('preview') === '1' && status === 'loading') return <Spinner />
   return params.get('preview') === '1' && status === 'ready' ? <Preview /> : <Published />
 }

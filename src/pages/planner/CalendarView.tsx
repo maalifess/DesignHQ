@@ -36,7 +36,7 @@ function DayCell({ day, inMonth, selected, isToday, items, compact, onPick, onMo
   const { setNodeRef, isOver } = useDroppable({ id: day })
   const most = items.length > 3 ? 2 : 3
   const label = `${longDay(day)}${isToday ? ', today' : ''}, ${items.length ? plural(items.length, 'item') : 'nothing planned'}`
-  const number = <span className={cx('inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums', isToday ? 'bg-wine font-bold text-on-wine' : inMonth ? 'font-semibold' : 'text-ink-2/80')}>{Number(day.slice(8))}</span>
+  const number = <span className={cx('inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums', isToday ? 'bg-wine font-bold text-on-wine' : inMonth ? 'font-semibold' : 'text-ink-2')}>{Number(day.slice(8))}</span>
   if (compact) return (
     <div role="gridcell" aria-selected={selected} className="min-w-0">
       <button type="button" data-day={day} tabIndex={selected ? 0 : -1} aria-label={label} onClick={() => onPick(day)} className={"flex h-13 w-full flex-col items-center gap-1 rounded-lg pt-1 transition-[scale] duration-200 active:scale-92"}>
