@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, FileText, Pin, PinOff, Printer, Trash2 } from 'lucide-
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { NOTE_CATEGORIES } from '@/lib/constants'
-import { createRow, trashRow, updateRow, useProjectMap, useRows } from '@/lib/db'
+import { createRow, trashRow, updateRow, useLooks, useProjectMap } from '@/lib/db'
 import { ago } from '@/lib/format'
 import { fadeAway } from '@/lib/motion'
 import { toast } from '@/lib/toast'
@@ -20,7 +20,7 @@ export function NoteEditor({ note }: { note: Note }) {
   const navigate = useNavigate()
   const fresh = Boolean((useLocation().state as { fresh?: boolean } | null)?.fresh)
   const projects = useProjectMap()
-  const { rows: looks } = useRows('looks')
+  const { rows: looks } = useLooks()
   const listId = useId()
   const [draft] = useState(() => readDraft(note))
   const [start] = useState(() => { const n = { ...note, ...draft }; return { ...contentFor(n), title: n.title === UNTITLED ? '' : n.title, look: n.look_ref ?? '' } })

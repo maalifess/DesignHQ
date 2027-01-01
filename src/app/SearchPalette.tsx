@@ -1,7 +1,7 @@
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProjectMap, useRows } from '@/lib/db'
+import { useLooks, useProjectMap, useRows } from '@/lib/db'
 import { fadeAway, Pill } from '@/lib/motion'
 import { cx, type Icon } from '@/ui'
 import { ALL_NAV } from './navItems'
@@ -11,7 +11,7 @@ const icon = (to: string) => ALL_NAV.find((n) => n.to === to)!.icon
 function useHits(): Hit[] {
   const names = useProjectMap()
   const projects = useRows('projects').rows, sketches = useRows('sketches').rows, boards = useRows('moodboards').rows, patterns = useRows('patterns').rows
-  const notes = useRows('notes').rows, tasks = useRows('tasks').rows, events = useRows('deadlines').rows, materials = useRows('materials').rows, fits = useRows('fit_profiles').rows, looks = useRows('looks').rows
+  const notes = useRows('notes').rows, tasks = useRows('tasks').rows, events = useRows('deadlines').rows, materials = useRows('materials').rows, fits = useRows('fit_profiles').rows, looks = useLooks().rows
   return useMemo(() => {
     const hit = (kind: string, base: string, id: string, title: string, to: string, projectId: string | null, extra = ''): Hit => { const p = names.get(projectId ?? '')?.title; return { key: `${kind}${id}`, title: title || 'Untitled', sub: p ? `${kind} in ${p}` : kind, to, icon: icon(base), hay: `${title} ${kind} ${p ?? ''} ${extra}`.toLowerCase() } }
     return [

@@ -205,6 +205,17 @@ export function useProjectMap() {
   const { rows } = useRows('projects')
   return useMemo(() => new Map(rows.map((p) => [p.id, p])), [rows])
 }
+/** Looks to find or choose from. A collection in the trash keeps its looks exactly as they were, so here they are only left out, once it is known which collections remain. */
+export function useLooks() {
+  const looks = useRows('looks'), projects = useRows('projects')
+  const known = !projects.loading && !(projects.error && !projects.rows.length)
+  const rows = useMemo(() => {
+    if (!known) return looks.rows
+    const here = new Set(projects.rows.map((p) => p.id))
+    return looks.rows.filter((l) => here.has(l.project_id))
+  }, [known, looks.rows, projects.rows])
+  return { ...looks, rows }
+}
 
 const ALL: TableName[] = [...TRASHABLE, 'profiles', 'time_entries', 'portfolio_pieces']
 /** Keeps this device in step with their others. Returns a function that stops listening. */

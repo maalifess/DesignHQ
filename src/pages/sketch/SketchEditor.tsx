@@ -2,7 +2,7 @@ import { ArrowLeft, Circle, Copy, Download, Ellipsis, Eraser, FlipHorizontal2, H
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { upgradeLegacyImages } from '@/lib/legacy'
-import { queryClient, restoreRow, trashRow, useRow, useRows } from '@/lib/db'
+import { queryClient, restoreRow, trashRow, useLooks, useRow } from '@/lib/db'
 import { fadeAway, Pill } from '@/lib/motion'
 import { useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
@@ -102,7 +102,7 @@ function Editor({ doc, row, project, look }: { doc: Doc; row: SketchFull | null;
     saver.detailsChanged('title' in patch ? { ...patch, title: patch.title!.trim() || 'Untitled sketch' } : patch)
   }
   // A link such as ?look= only knows the look; its collection follows once looks have loaded.
-  const { rows: looks } = useRows('looks')
+  const { rows: looks } = useLooks()
   useEffect(() => {
     const l = !row && look && !project ? looks.find((x) => x.id === look) : null
     if (l) { setDetails((d) => (d.project_id ? d : { ...d, project_id: l.project_id })); saver.preset({ project_id: l.project_id }) }

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, ImagePlus, Layers2, Lock, LockOpen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useProjectMap, useRows } from '@/lib/db'
+import { useLooks, useProjectMap } from '@/lib/db'
 import { useGarmentTypes } from '@/lib/garments'
 import { colourName, isHex, uploadImage } from '@/lib/images'
 import { Pill, useGlide } from '@/lib/motion'
@@ -125,14 +125,14 @@ const PaperOptions = () => <><option value="portrait">Portrait</option><option v
 
 export function DetailsPanel({ details, onChange, onTrash }: { details: Details; onChange: (d: Partial<Details>) => void; onTrash?: () => void }) {
   const garments = useGarmentTypes()
-  const { rows } = useRows('looks')
+  const { rows } = useLooks(), inStudio = useProjectMap().has(details.project_id ?? '')
   const looks = rows.filter((l) => l.project_id === details.project_id || l.id === details.look_id)
   const types = details.garment_type && !garments.includes(details.garment_type) ? [details.garment_type, ...garments] : garments
   return (
     <div className="space-y-4">
       <Field label="Title"><Input value={details.title} maxLength={200} placeholder="Untitled sketch" onChange={(e) => onChange({ title: e.target.value })} /></Field>
       <Field label="Collection"><ProjectSelect value={details.project_id} onChange={(project_id) => onChange({ project_id, ...(project_id !== details.project_id && { look_id: null }) })} /></Field>
-      {details.project_id && <Field label="Look" hint={looks.length ? undefined : 'This collection has no looks yet.'}><Select value={details.look_id ?? ''} disabled={!looks.length} onChange={(e) => onChange({ look_id: e.target.value || null })}><option value="">No look</option>{looks.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>}
+      {inStudio && <Field label="Look" hint={looks.length ? undefined : 'This collection has no looks yet.'}><Select value={details.look_id ?? ''} disabled={!looks.length} onChange={(e) => onChange({ look_id: e.target.value || null })}><option value="">No look</option>{looks.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</Select></Field>}
       <Field label="Garment"><Select value={details.garment_type ?? ''} onChange={(e) => onChange({ garment_type: e.target.value })}><option value="">Not set</option>{types.map((t) => <option key={t}>{t}</option>)}</Select></Field>
       <Field label="Notes"><Textarea rows={5} value={details.notes} placeholder="Fabric, trims, how it moves" onChange={(e) => onChange({ notes: e.target.value })} /></Field>
       <Switch label="Favourite" checked={details.favourite} onChange={(favourite) => onChange({ favourite })} />

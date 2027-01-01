@@ -3,7 +3,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordi
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowLeft, ArrowRight, Check, GripVertical, ImagePlus, LoaderCircle, Star, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createRow, updateRow, useRows } from '@/lib/db'
+import { createRow, updateRow, useLooks, useRows } from '@/lib/db'
 import { copyFile, removeFiles, uploadImage } from '@/lib/images'
 import { toast } from '@/lib/toast'
 import type { PortfolioImage, PortfolioPiece, Project } from '@/lib/types'
@@ -143,7 +143,7 @@ function Picture({ d, index, count, title, move, setAlt, remove }: { d: Draft; i
 }
 
 function FromCollection({ projectId, chosen, toggle }: { projectId: string; chosen: Draft[]; toggle: (path: string, alt: string) => void }) {
-  const projects = useRows('projects'), looks = useRows('looks'), sketches = useRows('sketches')
+  const projects = useRows('projects'), looks = useLooks(), sketches = useRows('sketches')
   const options = useMemo(() => {
     const p = projects.rows.find((x) => x.id === projectId)
     return [
