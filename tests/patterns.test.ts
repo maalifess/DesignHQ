@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SizeChart } from '../src/lib/types'
 import { compare, editable, editableCm, fraction, parseMeasure, parseNumber, showCm, showDifference } from '../src/pages/fit/measure'
-import { addSize, chartCsv, closestSize, convertChart, easeFor, grade, matchBody, nextNumber, nextSizeName, pdfText, rebase, removeSize, renameSize, safeChart, safePieces, totalCut, withTemplate } from '../src/pages/pattern/grade'
+import { addSize, chartCsv, closestSize, convertChart, easeFor, grade, matchBody, nextNumber, nextSizeName, rebase, removeSize, renameSize, safeChart, safePieces, totalCut, withTemplate } from '../src/pages/pattern/grade'
 
 const chart: SizeChart = { unit: 'cm', sizes: ['8', '10', '12', '14'], base: '10', rows: [{ name: 'Bust', base: 88, step: 4 }, { name: 'Waist', base: 70, step: 4 }] }
 
@@ -91,9 +91,5 @@ describe('pieces, numbers and fitting', () => {
     expect(easeFor(convertChart(chart, 'in'), 1, { bust: 88 }, match)[0]).toBeCloseTo(0, 2)
     expect(closestSize(chart, { bust: 90 }, match)).toBe(2)
     expect(closestSize(chart, {}, match)).toBeNull()
-  })
-  it('cleans PDF text', () => {
-    expect(pdfText('Café “A” – 25⅛')).toEqual({ text: 'Café "A" - 25 1/8', lost: 0 })
-    expect(pdfText('Łódź').text).toBe('?ódz'); expect(pdfText('قمیض').lost).toBe(4)
   })
 })

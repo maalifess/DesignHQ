@@ -140,22 +140,3 @@ export function closestSize(c: SizeChart, body: Record<string, number>, match: (
   })
   return (best as { i: number } | null)?.i ?? null
 }
-
-// ── PDF text ────────────────────────────────────────────────────────────────
-const SWAP: Record<string, string> = { '‘': "'", '’': "'", '‚': "'", '“': '"', '”': '"', '„': '"', '–': '-', '—': '-', '−': '-', '…': '...', '•': '-', '⅛': ' 1/8', '⅜': ' 3/8', '⅝': ' 5/8', '⅞': ' 7/8', '′': "'", '″': '"', '₨': 'Rs', '€': 'EUR', '™': '(TM)', '\t': '  ' }
-/** The PDF's built-in fonts only hold Latin-1. `lost` counts characters that had to be replaced with "?". */
-export function pdfText(s: string | null | undefined): { text: string; lost: number } {
-  let lost = 0
-  const text = [...(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n')].map((ch) => {
-    if (SWAP[ch] !== undefined) return SWAP[ch]
-    const code = ch.codePointAt(0)!
-    if (ch === '\n' || (code >= 32 && code <= 126) || (code >= 160 && code <= 255)) return ch
-    if (/\p{M}|\p{Cf}|\p{Cc}/u.test(ch)) return ''
-    if (/\p{Zs}/u.test(ch)) return ' '
-    const base = ch.normalize('NFKD').replace(/\p{M}/gu, '')
-    if (base && [...base].every((b) => b.codePointAt(0)! <= 126)) return base
-    lost++
-    return '?'
-  }).join('')
-  return { text, lost }
-}

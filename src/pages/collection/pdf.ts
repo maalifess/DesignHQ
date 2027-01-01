@@ -3,34 +3,23 @@ import { jsPDF } from 'jspdf'
 import { LOOK_STATUS, MATERIAL_KIND, MATERIAL_STATUS, PATTERN_STAGE, stageName } from '@/lib/constants'
 import { formatDay, num, plural, slugify } from '@/lib/format'
 import { isHex, loadBitmap, privateUrl } from '@/lib/images'
+import { drawLine, printable, shorten, wrap } from '@/lib/pdfText'
 import type { Look, Material, Pattern, Project } from '@/lib/types'
 import { cost, materialsFor, patternsFor } from './shared'
 
 export interface PackData { project: Project; looks: Look[]; patterns: Pattern[]; materials: Material[]; currency: string }
-/** `missing`: pictures that wouldn't open. `dropped`: some letters or symbols couldn't be drawn. */
+/** `missing`: pictures that wouldn't open. `dropped`: some letters couldn't be printed. */
 export interface Outcome { missing: number; dropped: boolean }
 type Progress = (done: number, of: number) => void
 type RGB = [number, number, number]
 const INK: RGB = [42, 16, 25], SOFT: RGB = [103, 82, 92], WINE: RGB = [122, 12, 38], LINE: RGB = [210, 211, 220], PAPER: RGB = [236, 239, 243]
 
-// ── Text the built-in fonts can draw ────────────────────────────────────────
-const SWAP: Record<string, string> = { '‘': "'", '’': "'", '‚': ',', '“': '"', '”': '"', '„': '"', '–': '-', '—': '-', '−': '-', '‐': '-', '‑': '-', '…': '...', '•': '-', '′': "'", '″': '"', '⁄': '/', '×': 'x', '→': '->', '≈': '~', '≤': '<=', '≥': '>=', '€': 'EUR ', '₨': 'Rs ', '₹': 'Rs ', '™': '(TM)', '\t': '    ' }
-const drawable = (c: string) => { const n = c.codePointAt(0)!; return c === '\n' || (n >= 32 && n < 127) || (n > 160 && n < 256 && n !== 173) }
 let dropped = false
-/** Keeps Latin-1, swaps lookalikes for the rest, and drops what has no equivalent (emoji, other scripts). */
+/** Text as the PDF can print it, with spare spaces and blank lines removed. Letters of other scripts are left out. */
 export function clean(text: string | null | undefined): string {
-  let out = ''
-  for (const c of (text ?? '').normalize('NFC').replace(/\r\n?/g, '\n')) {
-    if (SWAP[c] !== undefined) out += SWAP[c]
-    else if (drawable(c)) out += c
-    else if (/\s/.test(c)) out += ' '
-    else {
-      const near = [...c.normalize('NFKD')].map((d) => SWAP[d] ?? (drawable(d) ? d : '')).join('')
-      if (!near && !/[\p{M}\p{C}]/u.test(c)) dropped = true
-      out += near
-    }
-  }
-  return out.replace(/[^\S\n]{2,}/g, ' ').replace(/ +\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+  const t = printable(text)
+  if (t.lost) dropped = true
+  return t.text.replace(/[^\S\n]{2,}/g, ' ').replace(/ +\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 // ── Pictures ────────────────────────────────────────────────────────────────
@@ -79,23 +68,22 @@ class Flow {
   room(h: number) { if (this.y + h > this.bottom && this.y > this.top + 12) this.newPage() }
   set({ size = 10, font = 'helvetica', weight = 'normal', color = INK }: Style) { this.doc.setFont(font, weight); this.doc.setFontSize(size); this.doc.setTextColor(...color) }
   /** Lines of a text at this style, already cleaned and wrapped. */
-  wrap(text: string, s: Style = {}): string[] { this.set(s); return clean(text) ? (this.doc.splitTextToSize(clean(text), s.width ?? this.width) as string[]) : [] }
+  wrap(text: string, s: Style = {}): string[] { this.set(s); return wrap(this.doc, clean(text), s.width ?? this.width) }
   height(lines: number, s: Style = {}) { return lines * (s.size ?? 10) * MM * (s.leading ?? 1.38) }
   text(text: string, s: Style = {}) {
     const lh = this.height(1, s)
     for (const line of this.wrap(text, s)) {
       this.room(lh); this.set(s)
-      this.doc.text(line, s.x ?? this.left, this.y + (s.size ?? 10) * MM)
+      drawLine(this.doc, line, s.x ?? this.left, this.y + (s.size ?? 10) * MM)
       this.y += lh
     }
     this.y += s.after ?? 0
   }
   /** One line only, cut short if it is too long. */
   one(text: string, s: Style = {}) {
-    let line = clean(text).replace(/\n/g, ' ')
     this.set(s)
-    if (this.doc.getTextWidth(line) > (s.width ?? this.width)) { while (line && this.doc.getTextWidth(`${line}...`) > (s.width ?? this.width)) line = line.slice(0, -1); line = `${line.trimEnd()}...` }
-    if (line) this.doc.text(line, s.x ?? this.left, this.y + (s.size ?? 10) * MM)
+    const line = shorten(this.doc, clean(text).replace(/\n/g, ' '), s.width ?? this.width)
+    if (line) drawLine(this.doc, line, s.x ?? this.left, this.y + (s.size ?? 10) * MM)
     this.y += this.height(1, s)
   }
   heading(text: string, keep = 20) { this.room(keep); this.text(text, { size: 12, font: 'times', weight: 'bold', color: WINE, after: 1.5 }) }
@@ -124,7 +112,7 @@ class Flow {
         if (this.y + lh + pad * 2 > this.bottom || (from === 0 && count * lh + pad * 2 < 60 && this.y + count * lh + pad * 2 > this.bottom)) { this.newPage(); head() }
         const n = Math.min(count - from, Math.max(1, Math.floor((this.bottom - this.y - pad * 2) / lh)))
         this.set({ size })
-        cells.forEach((lines, i) => lines.slice(from, from + n).forEach((l, j) => { const c = cols[i]; this.doc.text(l, c.right ? c.x + c.w - pad : c.x + pad, this.y + pad + j * lh + size * MM, c.right ? { align: 'right' } : undefined) }))
+        cells.forEach((lines, i) => lines.slice(from, from + n).forEach((l, j) => { const c = cols[i]; drawLine(this.doc, l, c.right ? c.x + c.w - pad : c.x + pad, this.y + pad + j * lh + size * MM, c.right ? { align: 'right' } : undefined) }))
         this.y += n * lh + pad * 2; from += n
         this.doc.setDrawColor(...LINE); this.doc.setLineWidth(0.2); this.doc.line(this.left, this.y, this.left + this.width, this.y)
       }
@@ -193,8 +181,8 @@ export async function techPack({ project, looks, patterns, materials, currency }
         doc.setDrawColor(...SOFT); doc.setLineWidth(0.35); doc.line(x + w / 2, f.y + 1, x + w / 2, f.y + 4)
         if (p) doc.addImage(p.data, 'JPEG', px, f.y + 4, s.w, s.h, undefined, 'FAST'); else placeholder(doc, px, f.y + 4, s.w, s.h)
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...INK)
-        const lines = (doc.splitTextToSize(`${i + j + 1}. ${label(l, i + j)}`, w - 4) as string[]).slice(0, 2)
-        doc.text(lines, x + w / 2, f.y + h + 3.5, { align: 'center' })
+        const lines = wrap(doc, `${i + j + 1}. ${label(l, i + j)}`, w - 4).slice(0, 2)
+        lines.forEach((line, n) => drawLine(doc, line, x + w / 2, f.y + h + 3.5 + n * 8 * MM * 1.15, { align: 'center' }))
       })
       f.y += h + 14
     }
@@ -240,7 +228,7 @@ export async function techPack({ project, looks, patterns, materials, currency }
   const pages = doc.getNumberOfPages()
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...SOFT)
-    doc.text((doc.splitTextToSize(titleOf(project).replace(/\n/g, ' '), 130) as string[])[0], 18, 287)
+    drawLine(doc, wrap(doc, titleOf(project).replace(/\n/g, ' '), 130)[0], 18, 287)
     doc.text(`Page ${i} of ${pages}`, 192, 287, { align: 'right' })
   }
   save(doc, project, 'tech-pack')

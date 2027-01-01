@@ -24,7 +24,7 @@ export function useExport(project: Project) {
       const { missing, dropped } = await pdf[kind](data, (done, of) => setProgress(`Look ${done} of ${of}`))
       toast.ok(kind === 'techPack' ? 'Tech pack downloaded' : 'Lookbook downloaded')
       if (missing) toast.info(`${plural(missing, 'picture')} couldn’t be opened, so ${missing === 1 ? 'its space was' : 'their spaces were'} left blank.`)
-      if (dropped) toast.info('Emoji and letters outside the Latin alphabet can’t be printed in the PDF, so they were left out.')
+      if (dropped) toast.info('Some letters, such as Urdu or Arabic, can’t be printed in the PDF, so they were left out.')
     } catch (e) {
       console.warn('Export failed', e)
       toast.error('The PDF could not be made. Check your connection and try again.')

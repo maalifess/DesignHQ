@@ -3,9 +3,10 @@ import type { jsPDF } from 'jspdf'
 import { PATTERN_STAGE } from '@/lib/constants'
 import { formatDay, inchFraction, num, plural, slugify, today } from '@/lib/format'
 import { loadBitmap, privateUrl } from '@/lib/images'
+import { drawLine, graphemes, printable, wrap } from '@/lib/pdfText'
 import type { Pattern } from '@/lib/types'
 import { fraction } from '@/pages/fit/measure'
-import { cutCount, grade, pdfText, safeChart, safePieces, totalCut } from './grade'
+import { cutCount, grade, safeChart, safePieces, totalCut } from './grade'
 
 const W = 210, H = 297, M = 16, FOOT = 14, LINE = 1.28, PT = 0.3528
 const WINE = [122, 12, 38] as const
@@ -15,15 +16,15 @@ class Sheet {
   lost = 0
   readonly doc: jsPDF
   constructor(doc: jsPDF) { this.doc = doc }
-  clean(s: string | null | undefined) { const r = pdfText(s); this.lost += r.lost; return r.text }
+  clean(s: string | null | undefined) { const r = printable(s, '?'); this.lost += r.lost; return r.text }
   font(size: number, bold = false, serif = false) { this.doc.setFont(serif ? 'times' : 'helvetica', bold ? 'bold' : 'normal'); this.doc.setFontSize(size) }
   /** Starts a new page when `h` mm doesn't fit. */
   need(h: number) { if (this.y + h <= H - M - FOOT) return false; this.doc.addPage(); this.y = M; return true }
-  lines(s: string, width: number): string[] { return s ? (this.doc.splitTextToSize(s, width) as string[]) : [] }
+  lines(s: string, width: number) { return wrap(this.doc, s, width) }
   text(s: string | null | undefined, { size = 10, bold = false, serif = false, x = M, width = W - 2 * M, gap = 0 } = {}) {
     this.font(size, bold, serif)
     const step = size * PT * LINE
-    for (const line of this.lines(this.clean(s), width)) { if (this.need(step)) this.font(size, bold, serif); this.doc.text(line, x, this.y + size * PT); this.y += step }
+    for (const line of this.lines(this.clean(s), width)) { if (this.need(step)) this.font(size, bold, serif); drawLine(this.doc, line, x, this.y + size * PT); this.y += step }
     this.y += gap
   }
   heading(s: string) { this.need(24); this.y += 4; this.text(s, { size: 14, bold: true, serif: true, gap: 1.5 }) }
@@ -35,7 +36,7 @@ class Sheet {
       const cells = head.map((c, i) => this.lines(this.clean(c), widths[i] - 2 * pad)), h = Math.max(1, ...cells.map((c) => c.length)) * step + 2 * pad
       this.doc.setFillColor(236, 239, 243); this.doc.rect(M, this.y, widths.reduce((a, b) => a + b, 0), h, 'F')
       let x = M
-      cells.forEach((c, i) => { c.forEach((l, n) => this.doc.text(l, x + pad, this.y + pad + size * PT + n * step)); x += widths[i] })
+      cells.forEach((c, i) => { c.forEach((l, n) => drawLine(this.doc, l, x + pad, this.y + pad + size * PT + n * step)); x += widths[i] })
       this.y += h
     }
     this.need(20); header()
@@ -49,7 +50,7 @@ class Sheet {
         if (fits < 1 || (fits < left && left * step < 120)) { this.doc.addPage(); this.y = M; header(); this.font(size); continue }
         const take = Math.min(fits, left)
         let x = M
-        cells.forEach((c, i) => { c.slice(from, from + take).forEach((l, n) => this.doc.text(l, x + pad, this.y + pad + size * PT + n * step)); x += widths[i] })
+        cells.forEach((c, i) => { c.slice(from, from + take).forEach((l, n) => drawLine(this.doc, l, x + pad, this.y + pad + size * PT + n * step)); x += widths[i] })
         this.y += take * step + 2 * pad; from += take
         this.doc.setDrawColor(190, 188, 198); this.doc.setLineWidth(0.2); this.doc.line(M, this.y, x, this.y)
       }
@@ -71,7 +72,7 @@ async function picture(path: string | null): Promise<{ data: string; w: number; 
   } catch { return null }
 }
 
-/** Downloads the sheet. Resolves to how many characters the PDF's fonts couldn't show. */
+/** Downloads the sheet. Resolves to how many letters couldn't be printed. */
 export async function savePatternSheet(p: Pattern, collection: string | null): Promise<number> {
   const [{ jsPDF }, pic] = await Promise.all([import('jspdf'), picture(p.image_path)])
   const doc = new jsPDF({ unit: 'mm', format: 'a4' }), s = new Sheet(doc)
@@ -103,8 +104,8 @@ export async function savePatternSheet(p: Pattern, collection: string | null): P
       s.table(['Measurement', 'Step', ...sizes.map((n) => (n === chart.base ? `${n} (base)` : n))], chart.rows.map((r, i) => [r.name || `Row ${i + 1}`, f(r.step), ...values[i].slice(from, from + PER).map(f)]), [46, 16, ...sizes.map(() => w)])
     }
   }
-  const pages = doc.getNumberOfPages(), foot = `${pdfText(p.title).text.slice(0, 80)}, printed ${formatDay(today(), { year: true })}`
-  for (let i = 1; i <= pages; i++) { doc.setPage(i); s.font(8); doc.text(foot, M, H - M + 4); doc.text(`Page ${i} of ${pages}`, W - M, H - M + 4, { align: 'right' }) }
+  const pages = doc.getNumberOfPages(), foot = `${graphemes(printable(p.title, '?').text).slice(0, 80).join('')}, printed ${formatDay(today(), { year: true })}`
+  for (let i = 1; i <= pages; i++) { doc.setPage(i); s.font(8); drawLine(doc, foot, M, H - M + 4); doc.text(`Page ${i} of ${pages}`, W - M, H - M + 4, { align: 'right' }) }
   doc.save(`${slugify([p.pattern_no, p.title].filter(Boolean).join(' ')) || 'pattern'}.pdf`)
   return s.lost
 }
