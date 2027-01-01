@@ -1,9 +1,10 @@
 // Everything in one file: download it, add missing things back from it, and tidy up files after permanent deletes.
 import { destroyRow, queryClient, refresh, TRASHABLE, type TrashItem } from './db'
 import { loadBitmap, removeFiles, thumbPath } from './images'
+import { mostlyEmpty, profilePatch, readProfile, type SavedProfile } from './profileBackup'
 import { explain, supabase } from './supabase'
 import { toast } from './toast'
-import type { PortfolioImage, TableName } from './types'
+import type { PortfolioImage, Profile, TableName } from './types'
 
 type Raw = Record<string, unknown> & { id: string }
 export type Progress = (done: number, total: number) => void
@@ -107,7 +108,7 @@ export async function makeBackup(withPictures: boolean, progress: Progress): Pro
 // ── Restore ─────────────────────────────────────────────────────────────────
 interface BackupFile { bucket: Bucket; path: string; data: string }
 /** `copy` means it was made in another account, so everything in it is added as a copy. */
-export interface Backup { exported_at: string; tables: Record<BackupTable, Raw[]>; files: BackupFile[]; unreadable: number; copy: boolean }
+export interface Backup { exported_at: string; tables: Record<BackupTable, Raw[]>; profile: SavedProfile | null; files: BackupFile[]; unreadable: number; copy: boolean }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const isObject = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
@@ -130,19 +131,23 @@ export async function readBackup(file: File): Promise<Backup> {
     tables[t] = [...good.values()]
   }
   let files = (Array.isArray(raw.files) ? raw.files : []).filter((f): f is BackupFile => isObject(f) && (f.bucket === 'studio' || f.bucket === 'portfolio') && typeof f.path === 'string' && FILE.test(f.path) && typeof f.data === 'string' && /^data:(image\/(png|jpeg|webp|gif)|application\/pdf)[;,]/.test(f.data))
+  const profiles: unknown[] = Array.isArray(raw.tables.profiles) ? raw.tables.profiles : []
+  let profile = readProfile(profiles[0])
+  // Without its file, the picture would only leave a gap.
+  if (profile && !files.some((f) => f.bucket === 'studio' && f.path === profile!.avatar_path)) delete profile.avatar_path
   // Backups from before accounts were noted down still have the profile in them.
-  const me = await signedInAs(), from = typeof raw.account === 'string' ? [raw.account] : (Array.isArray(raw.tables.profiles) ? raw.tables.profiles : []).map((p) => (isObject(p) ? p.id : null))
+  const me = await signedInAs(), from = typeof raw.account === 'string' ? [raw.account] : profiles.map((p) => (isObject(p) ? p.id : null))
   const copy = from.length > 0 && !from.includes(me)
-  if (copy) ({ tables, files } = await asCopies(tables, files))
-  return { exported_at: typeof raw.exported_at === 'string' && !isNaN(Date.parse(raw.exported_at)) ? raw.exported_at : new Date().toISOString(), tables, files, unreadable, copy }
+  if (copy) ({ tables, profile, files } = await asCopies(tables, profile, files))
+  return { exported_at: typeof raw.exported_at === 'string' && !isNaN(Date.parse(raw.exported_at)) ? raw.exported_at : new Date().toISOString(), tables, profile, files, unreadable, copy }
 }
 /** Gives every item and file a new id, the same one each time, and keeps what points at what. Restoring twice still adds nothing twice. */
-async function asCopies(tables: Record<BackupTable, Raw[]>, files: BackupFile[]) {
+async function asCopies(tables: Record<BackupTable, Raw[]>, profile: SavedProfile | null, files: BackupFile[]) {
   const fileId = (path: string) => path.slice(path.indexOf('/') + 1, path.lastIndexOf('.')).toLowerCase()
   const old = new Set([...Object.values(tables).flat().map((r) => r.id), ...[...filePaths(tables), ...files.map((f) => f.path)].map(fileId)])
   const next = new Map(await Promise.all([...old].map(async (id) => [id, await copyId(id)] as const)))
   const swap = (text: string) => text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => next.get(id.toLowerCase()) ?? id)
-  return { tables: JSON.parse(swap(JSON.stringify(tables))) as typeof tables, files: files.map((f) => ({ ...f, path: swap(f.path) })) }
+  return { tables: JSON.parse(swap(JSON.stringify(tables))) as typeof tables, profile: profile?.avatar_path ? { ...profile, avatar_path: swap(profile.avatar_path) } : profile, files: files.map((f) => ({ ...f, path: swap(f.path) })) }
 }
 export interface Plan { table: BackupTable; add: number; have: number }
 export async function planRestore(b: Backup): Promise<Plan[]> {
@@ -154,6 +159,19 @@ export async function planRestore(b: Backup): Promise<Plan[]> {
     out.push({ table, add, have: b.tables[table].length - add })
   }
   return out
+}
+
+async function myProfile(): Promise<Profile | null> {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', await signedInAs()).maybeSingle()
+  if (error) throw new Error(explain(error))
+  return data
+}
+/** `suggest` is for a studio whose own profile is mostly empty. `live` means the page is published, so its words show there straight away. */
+export interface ProfilePlan { patch: SavedProfile; suggest: boolean; live: boolean }
+/** What the backup's profile would change here. Null when that is nothing. */
+export async function planProfile(b: Backup): Promise<ProfilePlan | null> {
+  const now = b.profile && await myProfile(), patch = now ? profilePatch(now, b.profile!) : {}
+  return now && Object.keys(patch).length ? { patch, suggest: mostlyEmpty(now), live: now.portfolio_published } : null
 }
 
 /** Adds rows; never changes one that exists. Resolves to the ids that were saved. */
@@ -191,9 +209,10 @@ async function thumbnail(blob: Blob): Promise<Blob | null> {
   } catch { return null }
 }
 
-export interface RestoreReport { added: Partial<Record<BackupTable, number>>; skipped: number; failed: number; pictures: number; picturesFailed: number }
-export async function restoreBackup(b: Backup, progress: Progress): Promise<RestoreReport> {
-  const report: RestoreReport = { added: {}, skipped: 0, failed: 0, pictures: 0, picturesFailed: 0 }
+/** `profile` is null when it wasn't asked for, or nothing in it was needed. `takenSlug` is a portfolio address somebody else has now. */
+export interface RestoreReport { added: Partial<Record<BackupTable, number>>; skipped: number; failed: number; pictures: number; picturesFailed: number; profile: 'back' | 'failed' | null; takenSlug: string | null }
+export async function restoreBackup(b: Backup, withProfile: boolean, progress: Progress): Promise<RestoreReport> {
+  const report: RestoreReport = { added: {}, skipped: 0, failed: 0, pictures: 0, picturesFailed: 0, profile: null, takenSlug: null }
   const total = TABLES.reduce((n, t) => n + b.tables[t].length, 0) + b.files.length
   let done = 0
   const step = (n: number) => progress((done += n), total)
@@ -226,6 +245,9 @@ export async function restoreBackup(b: Backup, progress: Progress): Promise<Rest
     // Pictures come back for everything that is now in the studio.
     b.tables[table].filter((r) => have.has(r.id)).forEach((r) => filePaths(r, wanted))
   }
+  const bring = withProfile ? b.profile : null, before = bring && await myProfile(), avatar = before && profilePatch(before, bring).avatar_path
+  filePaths(avatar, wanted)
+  let noAvatar = !avatar
   for (const bucket of ['studio', 'portfolio'] as const) {
     const files = b.files.filter((f) => f.bucket === bucket), use = files.filter((f) => wanted.has(f.path))
     step(files.length - use.length)
@@ -239,7 +261,7 @@ export async function restoreBackup(b: Backup, progress: Progress): Promise<Rest
       if (missing.has(f.path)) {
         const blob = dataUrlToBlob(f.data)
         const { error } = await supabase.storage.from(bucket).upload(f.path, blob, { contentType: blob.type, cacheControl: '31536000' })
-        if (error) report.picturesFailed++
+        if (error) { report.picturesFailed++; noAvatar ||= f.path === avatar }
         else {
           report.pictures++
           const small = blob.type.startsWith('image/') && blob.type !== 'image/gif' ? await thumbnail(blob) : null
@@ -249,6 +271,23 @@ export async function restoreBackup(b: Backup, progress: Progress): Promise<Rest
       step(1)
     })
   }
+  // Worked out only now, because the pictures can take minutes and nothing typed meanwhile may be replaced.
+  const now = bring && await myProfile(), { portfolio_slug: slug, ...patch } = now ? profilePatch(now, bring) : {}
+  if (noAvatar) delete patch.avatar_path
+  const change = async (values: Partial<Profile>) => {
+    const { error } = await supabase.from('profiles').update(values).eq('id', now!.id)
+    if (error && !error.code) throw new Error(explain(error))
+    return error
+  }
+  if (Object.keys(patch).length) report.profile = await change(patch) ? 'failed' : 'back'
+  // By itself, because an address can only belong to one person, and the account this came from often still has it.
+  if (slug) {
+    const error = await change({ portfolio_slug: slug })
+    if (error?.code === '23505') report.takenSlug = slug
+    else if (error) report.profile = 'failed'
+    else report.profile ??= 'back'
+  }
+  if (now) refresh('profiles')
   void queryClient.invalidateQueries({ queryKey: ['trash'] })
   return report
 }

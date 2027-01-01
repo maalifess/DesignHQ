@@ -55,7 +55,7 @@ Supabase's built-in email service only writes to members of the Supabase project
 
 ### Moving work to another account
 
-In the old account, open Settings, Backup, and download a backup with pictures. Sign in to the other account and restore the file there. Everything is added as a copy, and restoring the same file twice adds nothing twice.
+In the old account, open Settings, Backup, and download a backup with pictures. Sign in to the other account and restore the file there. Everything is added as a copy, and restoring the same file twice adds nothing twice. A switch brings the profile and preferences too: words only where there are none yet, while units, currency and week start are replaced. The page is never published by it, and a portfolio address that is still in use is left out.
 
 ### The welcome
 
