@@ -9,7 +9,7 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, gcTime: 30 * 60_000, retry: 1, refetchOnWindowFocus: true } },
 })
 
-export const TRASHABLE = ['projects', 'looks', 'sketches', 'patterns', 'notes', 'deadlines', 'tasks', 'moodboards', 'inspiration', 'materials', 'fit_profiles'] as const satisfies readonly TableName[]
+export const TRASHABLE = ['projects', 'looks', 'sketches', 'patterns', 'notes', 'deadlines', 'tasks', 'moodboards', 'inspiration', 'materials', 'fit_profiles', 'portfolio_pieces'] as const satisfies readonly TableName[]
 export type TrashableTable = (typeof TRASHABLE)[number]
 const isTrashable = (t: TableName): t is TrashableTable => (TRASHABLE as readonly string[]).includes(t)
 
@@ -217,7 +217,7 @@ export function useLooks() {
   return { ...looks, rows }
 }
 
-const ALL: TableName[] = [...TRASHABLE, 'profiles', 'time_entries', 'portfolio_pieces']
+const ALL: TableName[] = [...TRASHABLE, 'profiles', 'time_entries']
 /** Keeps this device in step with their others. Returns a function that stops listening. */
 export function startLiveSync(): () => void {
   const timers = new Map<string, ReturnType<typeof setTimeout>>()

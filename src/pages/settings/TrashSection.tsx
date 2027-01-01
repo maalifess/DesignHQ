@@ -1,15 +1,16 @@
-import { CalendarDays, CheckSquare, Images, NotebookPen, PencilRuler, RotateCcw, Ruler, Scissors, Shirt, ShoppingBag, Trash2 } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckSquare, Images, NotebookPen, PencilRuler, RotateCcw, Ruler, Scissors, Shirt, ShoppingBag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { deleteForever, TABLE_NAMES } from '@/lib/backup'
 import { restoreRow, TRASHABLE, useTrash, type TrashableTable, type TrashItem } from '@/lib/db'
 import { ago, plural } from '@/lib/format'
 import { toast } from '@/lib/toast'
+import { PublicImage } from '@/pages/portfolio/PublicImage'
 import { Button, confirm, EmptyState, ErrorState, SearchInput, Select, Skeleton, StudioImage, type Icon } from '@/ui'
 
-const ICONS: Record<TrashableTable, Icon> = { projects: Shirt, looks: Shirt, sketches: PencilRuler, patterns: Scissors, notes: NotebookPen, deadlines: CalendarDays, tasks: CheckSquare, moodboards: Images, inspiration: Images, materials: ShoppingBag, fit_profiles: Ruler }
+const ICONS: Record<TrashableTable, Icon> = { projects: Shirt, looks: Shirt, sketches: PencilRuler, patterns: Scissors, notes: NotebookPen, deadlines: CalendarDays, tasks: CheckSquare, moodboards: Images, inspiration: Images, materials: ShoppingBag, fit_profiles: Ruler, portfolio_pieces: BookOpen }
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 const titleOf = ({ table, row }: TrashItem) => ('title' in row ? row.title : row.name) || `Untitled ${TABLE_NAMES[table][0]}`
-const pictureOf = ({ row }: TrashItem): string | null => ('cover_path' in row ? row.cover_path : 'items' in row ? row.items.find((i) => i.type === 'image' && i.path)?.path : 'image_path' in row ? row.image_path : null) ?? null
+const pictureOf = ({ row }: TrashItem): string | null => ('cover_path' in row ? row.cover_path : 'items' in row ? row.items.find((i) => i.type === 'image' && i.path)?.path : 'images' in row ? row.images[0]?.path : 'image_path' in row ? row.image_path : null) ?? null
 
 export function TrashSection() {
   const { items, loading, error, retry } = useTrash()
@@ -55,7 +56,7 @@ export function TrashSection() {
           const pic = pictureOf(item), I = ICONS[item.table], off = Boolean(progress) || busy === item.row.id
           return (
             <li key={`${item.table}${item.row.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
-              {pic ? <StudioImage path={pic} alt="" className="size-14 shrink-0 rounded-md" /> : <span className="flex size-14 shrink-0 items-center justify-center rounded-md bg-sunk text-ink-2"><I className="size-6" aria-hidden /></span>}
+              {pic && item.table === 'portfolio_pieces' ? <PublicImage path={pic} alt="" sizes="3.5rem" className="size-14 min-h-0! shrink-0 rounded-md object-cover" /> : pic ? <StudioImage path={pic} alt="" className="size-14 shrink-0 rounded-md" /> : <span className="flex size-14 shrink-0 items-center justify-center rounded-md bg-sunk text-ink-2"><I className="size-6" aria-hidden /></span>}
               <div className="min-w-32 flex-1"><p className="font-semibold break-words">{titleOf(item)}</p><p className="text-sm text-ink-2">{cap(TABLE_NAMES[item.table][0])}, deleted {ago(item.row.deleted_at ?? '')}</p></div>
               <div className="ml-auto flex gap-1.5"><Button size="sm" icon={RotateCcw} disabled={off} onClick={() => void restore(item)} aria-label={`Restore ${titleOf(item)}`}>Restore</Button><Button size="sm" variant="ghost" className="text-bad!" disabled={off} onClick={() => void forever(item)} aria-label={`Delete ${titleOf(item)} forever`}>Delete forever</Button></div>
             </li>

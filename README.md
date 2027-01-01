@@ -67,13 +67,13 @@ The first time someone opens their studio, nine questions set it up: name, level
 - Files belong to whoever uploaded them. They sit in the private `studio` bucket and are shown through links that expire. Only pictures added to the portfolio are copied to the public `portfolio` bucket.
 - Outsiders can call `get_public_portfolio`, which returns nothing until that person publishes their portfolio.
 - Deleting an account in Supabase deletes everything in its studio. Its files stay in storage until they are removed there.
-- Deleted items go to the trash and can be restored until deleted for good.
+- Deleted items go to the trash and can be restored until deleted for good. A portfolio piece leaves the public page as soon as it is in the trash, but its public pictures can still be opened by their direct address until it is deleted for good.
 
 ## Database
 
 Migrations are in `supabase/migrations`. The first one upgraded the original tables in place and copied them all to the `archive` schema, which the API can't reach.
 
-Apply new migrations before the code that needs them. `a_studio_each` gives everything made before it to the account that owned the studio then. It can be run twice without harm; the ones before it can't be run again after it, because they would bring back the single owner.
+Apply new migrations before the code that needs them. `a_studio_each` gives everything made before it to the account that owned the studio then. It can be run twice without harm; the ones before it can't be run again after it, because they would bring back the single owner. If you do run it again, run `portfolio_trash` after it, or pieces in the trash show on public pages again.
 
 ## Checks
 

@@ -4,9 +4,8 @@ import { CSS } from '@dnd-kit/utilities'
 import { ArrowLeft, ArrowRight, Copy, ExternalLink, Eye, EyeOff, GripVertical, ImageOff, PencilLine, Plus, Shirt, Star, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useProfile } from '@/lib/auth'
-import { between, destroyRow, updateRow, useRows } from '@/lib/db'
+import { between, trashRow, updateRow, useRows } from '@/lib/db'
 import { plural } from '@/lib/format'
-import { removeFiles } from '@/lib/images'
 import { useStagger } from '@/lib/motion'
 import { useNewParam, useTitle } from '@/lib/nav'
 import { toast } from '@/lib/toast'
@@ -33,11 +32,10 @@ export default function Portfolio() {
     await updateRow('portfolio_pieces', pieces[from].id, { position: between(next[i - 1]?.position, next[i + 1]?.position) })
   }
   const end = ({ active, over }: DragEndEvent) => { if (over) void move(pieces.findIndex((p) => p.id === active.id), pieces.findIndex((p) => p.id === over.id)) }
+  // Asks first, unlike other things that go to the trash, because its pictures can still be opened by anyone who has their address.
   const remove = async (p: PortfolioPiece) => {
-    if (!(await confirm({ title: `Delete “${p.title}”?`, body: `This removes the piece and its ${plural(p.images.length, 'public picture')} for good. The collection and your original pictures are not touched.`, action: 'Delete piece' }))) return
-    // Pictures first: once the piece is gone, nothing would remember which public files were left behind.
-    if (!(await removeFiles(p.images.map((i) => i.path), 'portfolio'))) { toast.error('Its public pictures could not be removed, so the piece was kept. Try again.'); return }
-    if (await destroyRow('portfolio_pieces', p.id)) toast.ok('Piece deleted')
+    const n = p.images.length, pictures = n ? ` Its ${n === 1 ? 'picture stays' : `${n} pictures stay`} online until you delete the piece for good, so anyone who has a picture’s direct address can still open it.` : ''
+    if (await confirm({ title: `Move “${p.title}” to the trash?`, body: `It leaves your public page straight away, and you can restore it from the trash.${pictures}`, action: 'Move to trash' })) await trashRow('portfolio_pieces', p.id, p.title)
   }
   const toggle = async (p: PortfolioPiece) => { if (await updateRow('portfolio_pieces', p.id, { visible: !p.visible })) toast.ok(p.visible ? 'Hidden from your page' : 'Shown on your page') }
   const add = <><Button icon={Shirt} onClick={() => setChoosing(true)}>From a collection</Button><Button variant="primary" icon={Plus} onClick={() => setEditing({})}>Add piece</Button></>
@@ -73,7 +71,7 @@ function Tile({ piece: p, index, count, edit, move, toggle, remove }: { piece: P
       <div className="mt-2.5 flex items-start gap-1">
         <div className="min-w-0 flex-1 pt-1"><h2 className="font-display text-lg leading-tight font-bold break-words">{p.title}</h2><p className="mt-0.5 text-sm text-ink-2">{[p.year, plural(p.images.length, 'picture')].filter(Boolean).join(', ')}</p>{!p.visible && <Chip className="pop-in mt-1.5 origin-left">Hidden</Chip>}</div>
         <div className="-mr-2 flex shrink-0 flex-col sm:flex-row"><button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={`Reorder ${p.title}`} title="Drag to reorder" className="inline-flex size-10 cursor-grab touch-none items-center justify-center rounded-md transition-[background-color,scale] duration-200 hover:bg-sunk active:scale-90 active:cursor-grabbing"><GripVertical className="size-4.5" aria-hidden /></button>
-          <Menu label={`More for ${p.title}`} items={[{ label: 'Edit', icon: PencilLine, onSelect: edit }, index > 0 && { label: 'Move to first', icon: Star, onSelect: () => move(0) }, index > 0 && { label: 'Move earlier', icon: ArrowLeft, onSelect: () => move(index - 1) }, index < count - 1 && { label: 'Move later', icon: ArrowRight, onSelect: () => move(index + 1) }, { label: p.visible ? 'Hide from page' : 'Show on page', icon: p.visible ? EyeOff : Eye, onSelect: toggle }, { label: 'Delete', icon: Trash2, danger: true, onSelect: remove }]} /></div>
+          <Menu label={`More for ${p.title}`} items={[{ label: 'Edit', icon: PencilLine, onSelect: edit }, index > 0 && { label: 'Move to first', icon: Star, onSelect: () => move(0) }, index > 0 && { label: 'Move earlier', icon: ArrowLeft, onSelect: () => move(index - 1) }, index < count - 1 && { label: 'Move later', icon: ArrowRight, onSelect: () => move(index + 1) }, { label: p.visible ? 'Hide from page' : 'Show on page', icon: p.visible ? EyeOff : Eye, onSelect: toggle }, { label: 'Move to trash', icon: Trash2, danger: true, onSelect: remove }]} /></div>
       </div>
     </li>
   )
@@ -102,7 +100,7 @@ function PagePanel({ shown, hidden }: { shown: number; hidden: number }) {
           <Button size="sm" icon={PencilLine} onClick={() => setDetails('edit')}>Page details</Button>
         </div>
       </div>
-      <details className="mt-4 border-t border-line pt-3 text-sm text-ink-2 [interpolate-size:allow-keywords] details-content:h-0 details-content:overflow-clip details-content:opacity-0 details-content:transition-[height,opacity,content-visibility] details-content:transition-discrete details-content:duration-300 details-content:ease-out open:details-content:h-auto open:details-content:opacity-100"><summary className="tap min-h-8 font-semibold text-ink transition-colors duration-200 hover:text-accent">What happens when I turn it off?</summary><p className="mt-1">The page closes straight away. Each picture in a piece also has its own web address, and anyone who saved that address can still open that picture until you remove it or delete the piece.</p></details>
+      <details className="mt-4 border-t border-line pt-3 text-sm text-ink-2 [interpolate-size:allow-keywords] details-content:h-0 details-content:overflow-clip details-content:opacity-0 details-content:transition-[height,opacity,content-visibility] details-content:transition-discrete details-content:duration-300 details-content:ease-out open:details-content:h-auto open:details-content:opacity-100"><summary className="tap min-h-8 font-semibold text-ink transition-colors duration-200 hover:text-accent">What happens when I turn it off?</summary><p className="mt-1">The page closes straight away. Each picture in a piece also has its own web address, and anyone who saved that address can still open that picture until you remove it, or delete the piece for good from the trash.</p></details>
       {details && <PageDetails profile={profile} save={save} publish={details === 'publish'} onClose={() => setDetails(null)} />}
     </aside>
   )

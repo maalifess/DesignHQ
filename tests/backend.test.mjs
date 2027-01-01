@@ -166,7 +166,7 @@ describe('studios are private from each other', () => {
   })
   it('can be upgraded a second time without handing anyone’s work over', async () => {
     const count = async (c) => (await c.from('projects').select('id')).data.length, before = [await count(owner), await count(other)]
-    await be.db.exec(migration('20261230000001_a_studio_each'))
+    for (const f of ['20261230000001_a_studio_each', '20270101000002_portfolio_trash']) await be.db.exec(migration(f))
     expect([await count(owner), await count(other)]).toEqual(before)
   })
 })
@@ -198,6 +198,13 @@ describe('public portfolio', () => {
     expect((await other.from('profiles').update({ portfolio_slug: 'ARIBA' }).eq('id', them)).error.code).toBe('23505')
     await other.from('profiles').update({ portfolio_slug: 'other', portfolio_published: true }).eq('id', them)
     expect((await anon.rpc('get_public_portfolio', { p_slug: 'other' })).data.pieces.map((x) => x.title)).toEqual(['Theirs'])
+  })
+  it('takes a trashed piece off the page at once, and puts it back when it is restored', async () => {
+    const shown = async () => (await anon.rpc('get_public_portfolio', { p_slug: 'ariba' })).data.pieces.map((x) => x.title)
+    const mark = async (deleted_at) => expect((await owner.from('portfolio_pieces').update({ deleted_at }).eq('title', 'Shown')).error).toBeNull()
+    expect(await shown()).toEqual(['Shown'])
+    await mark(new Date().toISOString()); expect(await shown()).toEqual([])
+    await mark(null); expect(await shown()).toEqual(['Shown'])
   })
 })
 

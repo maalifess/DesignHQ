@@ -2,7 +2,8 @@
 import { destroyRow, queryClient, refresh, TRASHABLE, type TrashItem } from './db'
 import { loadBitmap, removeFiles, thumbPath } from './images'
 import { explain, supabase } from './supabase'
-import type { TableName } from './types'
+import { toast } from './toast'
+import type { PortfolioImage, TableName } from './types'
 
 type Raw = Record<string, unknown> & { id: string }
 export type Progress = (done: number, total: number) => void
@@ -23,7 +24,7 @@ const COLUMNS = {
   inspiration: ['project_id', 'title', 'image_path', 'source_url', 'tags', 'palette', 'width', 'height', 'deleted_at'],
   materials: ['project_id', 'name', 'kind', 'status', 'quantity', 'unit', 'unit_cost', 'supplier', 'url', 'colour', 'image_path', 'notes', 'deleted_at'],
   fit_profiles: ['name', 'kind', 'measurements', 'notes', 'image_path', 'deleted_at'],
-  portfolio_pieces: ['project_id', 'title', 'description', 'year', 'credits', 'images', 'position', 'visible'],
+  portfolio_pieces: ['project_id', 'title', 'description', 'year', 'credits', 'images', 'position', 'visible', 'deleted_at'],
 } satisfies Partial<Record<TableName, string[]>>
 export type BackupTable = keyof typeof COLUMNS
 const TABLES = Object.keys(COLUMNS) as BackupTable[]
@@ -266,14 +267,26 @@ async function ownedFiles({ table, row }: TrashItem): Promise<string[]> {
   }
   return [...out]
 }
+/** A piece's public pictures go before the piece does: once it is gone, nothing would remember which ones were left for anyone to open. */
+async function clearPublic(id: string): Promise<'cleared' | 'untouched' | 'failed'> {
+  // Asked again, because it may have been restored on another device since this list was loaded. Then nothing is touched, and destroyRow says so.
+  const { data, error } = await supabase.from('portfolio_pieces').select('images').eq('id', id).not('deleted_at', 'is', null).maybeSingle()
+  if (!error && !data?.images.length) return 'untouched'
+  if (!error && await removeFiles((data!.images as PortfolioImage[]).map((i) => i.path), 'portfolio')) return 'cleared'
+  toast.error('Its public pictures could not be removed, so the piece was kept in the trash. Try again.')
+  return 'failed'
+}
 /** Resolves to how many went. Failures have already been shown. */
 export async function deleteForever(items: TrashItem[], progress?: Progress): Promise<number> {
   const ordered = [...items].sort((a, b) => Number(a.table === 'projects') - Number(b.table === 'projects'))
   const files = new Set<string>()
   let gone = 0
   for (const item of ordered) {
-    const mine = await ownedFiles(item)
-    if (await destroyRow(item.table, item.row.id)) { gone++; mine.forEach((p) => files.add(p)) }
+    const shown = item.table === 'portfolio_pieces', mine = shown ? [] : await ownedFiles(item), pictures = shown ? await clearPublic(item.row.id) : 'untouched'
+    if (pictures !== 'failed') {
+      if (await destroyRow(item.table, item.row.id)) { gone++; mine.forEach((p) => files.add(p)) }
+      else if (item.table === 'portfolio_pieces' && pictures === 'cleared') toast.error(`The pictures of “${item.row.title}” are gone, but the piece is still here. Delete it again to finish.`)
+    }
     progress?.(gone, ordered.length)
   }
   if (ordered.some((i) => i.table === 'projects')) TRASHABLE.forEach(refresh)

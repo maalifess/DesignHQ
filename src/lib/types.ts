@@ -85,7 +85,7 @@ export interface FitProfile extends Base, Trashable {
 }
 /** Images live in the PUBLIC "portfolio" bucket. Build URLs with publicUrl(path). */
 export interface PortfolioImage { path: string; alt: string }
-export interface PortfolioPiece extends Base {
+export interface PortfolioPiece extends Base, Trashable {
   project_id: string | null; title: string; description: string; year: number | null; credits: string
   images: PortfolioImage[]; position: number; visible: boolean
 }
